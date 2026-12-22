@@ -38,6 +38,15 @@ const orderSchema = new mongoose.Schema(
     paidAt: Date,
     status: { type: String, enum: ORDER_STATUSES, default: 'pending' },
     deliveredAt: Date,
+    // Set when the order ships: the partner who carries it to the customer.
+    deliveryPartner: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    deliveryAttempts: [
+      {
+        _id: false,
+        at: { type: Date, default: Date.now },
+        reason: String,
+      },
+    ],
     statusHistory: [
       {
         _id: false,
@@ -51,6 +60,7 @@ const orderSchema = new mongoose.Schema(
 );
 
 orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ deliveryPartner: 1, status: 1 });
 
 module.exports = mongoose.model('Order', orderSchema);
 module.exports.ORDER_STATUSES = ORDER_STATUSES;

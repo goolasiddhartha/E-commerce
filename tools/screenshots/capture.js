@@ -31,6 +31,7 @@ function readEnv(file) {
 const env = readEnv(path.join(ROOT, 'backend', '.env'));
 const CUSTOMER = { email: env.SEED_CUSTOMER_EMAIL, password: env.SEED_CUSTOMER_PASSWORD };
 const ADMIN = { email: env.SEED_ADMIN_EMAIL, password: env.SEED_ADMIN_PASSWORD };
+const RIDER = { email: env.SEED_DELIVERY_EMAIL, password: env.SEED_DELIVERY_PASSWORD };
 
 const shots = [];
 let page;
@@ -45,6 +46,8 @@ async function settle() {
 async function go(url) {
   await page.goto(BASE + url, { waitUntil: 'networkidle0' });
   await settle();
+  // Give the WebGL scene (login and home) time to draw its frame.
+  if (await page.$('app-device-scene')) await sleep(1500);
 }
 
 async function clickText(selector, text) {
@@ -71,31 +74,54 @@ async function login({ email, password }) {
   await settle();
 }
 
+async function logout() {
+  await page.evaluate(() => {
+    localStorage.removeItem('shopcloud.token');
+    localStorage.removeItem('shopcloud.user');
+  });
+  await go('/login');
+}
+
 async function run() {
   const executablePath = BROWSERS.find((p) => fs.existsSync(p));
   if (!executablePath) throw new Error('No Chrome/Edge found. Set CHROME_PATH.');
-  if (!CUSTOMER.email || !ADMIN.email) throw new Error('SEED_* credentials missing from backend/.env');
+  if (!CUSTOMER.email || !ADMIN.email || !RIDER.email) throw new Error('SEED_* credentials missing from backend/.env');
 
   fs.rmSync(OUT_DIR, { recursive: true, force: true });
   fs.mkdirSync(OUT_DIR, { recursive: true });
   fs.mkdirSync(path.dirname(PDF_PATH), { recursive: true });
 
-  const browser = await puppeteer.launch({ executablePath, headless: true, defaultViewport: DESKTOP });
+  const browser = await puppeteer.launch({
+    executablePath,
+    headless: true,
+    defaultViewport: DESKTOP,
+    args: ['--enable-webgl', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'],
+  });
   page = await browser.newPage();
+  // Reduced motion: scroll reveals, the intro preloader and page transitions show their final state,
+  // so every screenshot has the full content. The 3D scene still renders one still frame.
+  await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
 
   try {
-    const S1 = '1. Sign in';
-    const S2 = '2. Browse the store';
-    const S3 = '3. Cart, checkout and payment';
-    const S4 = '4. Admin: manage the store';
-    const S5 = '5. Customer sees the update';
-    const S6 = '6. Mobile and other screens';
+    const S0 = '1. Public landing page';
+    const S1 = '2. One login, three apps';
+    const S2 = '3. Customer: personalised store';
+    const S3 = '4. Customer: cart, checkout and payment';
+    const S4 = '5. Admin console';
+    const S5 = '6. Delivery partner app';
+    const S6 = '7. Customer sees the delivery';
+    const S7 = '8. Mobile and other screens';
+
+    console.log('Landing');
+    await go('/');
+    await shot(S0, 'Landing page', 'The public front door for visitors who are not logged in: a live 3D scene (Three.js) of a laptop, phone and watch showing real store products, with "Start shopping" and "Log in". Logged-in users never see this page; they go straight to their own app.', { fullPage: false });
+    await shot(S0, 'Landing page (full)', 'Below the hero: categories with tilt-on-hover tiles, today\'s deals with a live countdown, why ShopCloud, featured and top-rated products, and a sign-up call to action. Opening anything in the store asks the visitor to log in first.');
 
     console.log('Sign in');
-    await go('/');
-    await shot(S1, 'Login page', 'Every visitor starts here: opening the site without a session redirects to the login page. The left panel introduces the store and its categories.', { fullPage: false });
+    await go('/login');
+    await shot(S1, 'Login page', 'Everyone signs in here. Customers, store admins and delivery partners all use this same login, and the account\'s role decides which app opens next. The left panel is a live 3D scene (Three.js) of real store products.', { fullPage: false });
     await go('/register');
-    await shot(S1, 'Create an account', 'New customers can sign up in under a minute. The form is validated in the browser and again by the API, and passwords are hashed with bcrypt.', { fullPage: false });
+    await shot(S1, 'Create an account', 'New shoppers sign up in under a minute and always get the customer role. Staff roles are given by an admin.', { fullPage: false });
     await go('/login');
     await page.locator('#email').fill('not-an-account@example.test');
     await page.locator('#password').fill('wrong-password');
@@ -104,29 +130,25 @@ async function run() {
     await shot(S1, 'Wrong password', 'Invalid credentials get a generic error, so the page never reveals which emails have accounts.', { fullPage: false });
     await page.locator('#email').fill('');
     await page.locator('#password').fill('');
-    await login(CUSTOMER);
-    await shot(S1, 'Logged in: personal home page', 'After login Jane lands on her home page: a personal greeting, her latest order with its live status, and featured products.', { fullPage: false, keepToasts: true });
 
-    console.log('Browse');
-    await shot(S2, 'Home page (full)', 'The full home page: categories with product photos, today\'s deals, store benefits, featured and top-rated products.');
-    await go('/shop');
-    await shot(S2, 'All products', 'The catalog of 35 real products with category, price and availability filters, sorting and pagination.');
+    console.log('Customer');
+    await login(CUSTOMER);
+    await shot(S2, 'Customer lands in the shop', 'A customer goes straight to the shop; the menu has only customer pages (Shop, My orders, Cart, account). The "For you" panel is built from their own history: Jane sees her order that is out for delivery, who is delivering it, and products to buy again.', { fullPage: false, keepToasts: true });
     await go('/shop?category=laptops&sort=price_desc');
-    await shot(S2, 'Laptops, most expensive first', 'Picking a category from the dark menu bar and sorting by price. Filters live in the URL, so a result can be bookmarked or shared.');
+    await shot(S2, 'Laptops, most expensive first', 'Picking a category and sorting by price. Filters live in the URL, so a result can be bookmarked or shared.');
     await go('/shop?q=iphone');
     await shot(S2, 'Search for "iphone"', 'Search from the header matches product names, brands and descriptions.');
     await go('/product/iphone-13-pro');
-    await shot(S2, 'Product page: iPhone 13 Pro', 'Photo gallery, discount, stock level, quantity selector and customer reviews.');
+    await shot(S2, 'Product page: iPhone 13 Pro', 'Photo gallery with hover zoom, discount, stock level, delivery perks, related products and customer reviews.');
     await clickText('button', 'Add to cart');
-    await shot(S2, 'Added to cart', 'A confirmation appears and the cart counter in the header goes up.', { fullPage: false, keepToasts: true });
+    await shot(S2, 'Added to cart', 'The product photo flies into the cart icon, the cart counter bumps up and a confirmation toast slides in.', { fullPage: false, keepToasts: true });
     await go('/product/apple-airpods');
     await page.locator('button[aria-label="Increase quantity"]').click();
     await clickText('button', 'Add to cart');
-    await shot(S2, 'Second item: AirPods x2', 'Jane adds two pairs of AirPods as well.', { fullPage: false, keepToasts: true });
 
     console.log('Checkout');
     await go('/cart');
-    await shot(S3, 'Shopping cart', 'Quantities can be changed or removed. GST and shipping are calculated by the server (18% GST, free shipping over ₹999).');
+    await shot(S3, 'Shopping cart', 'iPhone 13 Pro and two AirPods. A progress bar shows the free-shipping threshold. GST and shipping are calculated by the server (18% GST, free shipping over ₹999).');
     await go('/checkout');
     await shot(S3, 'Checkout', 'The saved shipping address is filled in. Jane chooses card payment and reviews the order total.');
     await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0' }), page.locator('button::-p-text(Place order)').click()]);
@@ -134,61 +156,83 @@ async function run() {
     await shot(S3, 'Order placed', 'The order is created and stock is reserved. A card order waits for payment in the "pending" state.');
     await page.locator('.pay-box button').click();
     await settle();
-    await shot(S3, 'Payment successful', 'Demo payment gateway: the order is marked paid with a reference number and moves to "processing". No real card is charged.');
+    await shot(S3, 'Payment successful', 'Demo payment gateway: the order is marked paid with a reference number and moves to "processing", ready for the store to ship. No real card is charged.');
     const orderUrl = page.url().replace(BASE, '').split('?')[0];
-    await go('/account/orders');
-    await shot(S3, 'My orders', 'Jane\'s order history, including older delivered and shipped orders, with payment and delivery status.');
-    await go('/account/profile');
-    await shot(S3, 'Profile', 'Customers can update their details, change their password and keep a default shipping address.');
+    const shortId = orderUrl.split('/').pop().slice(-8).toUpperCase();
 
     console.log('Admin');
-    await page.evaluate(() => localStorage.clear());
-    await go('/login');
+    await logout();
     await login(ADMIN);
-    await shot(S4, 'Admin dashboard', 'Signing in as the store admin opens the dashboard: revenue, orders and users, 14-day sales chart, orders by status, best sellers, low-stock alerts and recent orders.');
-    await go('/admin/orders');
-    await shot(S4, 'All orders', 'Every customer order with status filters. Jane\'s new order is at the top, paid and waiting to be shipped.');
+    await shot(S4, 'Admin console: dashboard', 'The same login as an admin opens a separate back-office app with its own sidebar, search and alerts, and no store header or cart. Badges show orders to ship, parcels out for delivery and low-stock products.', { fullPage: false });
+    await page.locator('button[aria-label="Alerts"]').click();
+    await sleep(300);
+    await shot(S4, 'Alerts', 'The bell lists what needs attention: paid orders waiting to ship, unpaid card orders and products running out.', { fullPage: false });
+    await go('/admin/orders?status=processing');
+    await shot(S4, 'Orders to ship', 'Paid orders ready to ship, newest first. Jane\'s order is at the top.', { fullPage: false });
     await page.locator('tbody tr:first-child button::-p-text(Ship)').click();
+    await sleep(400);
+    await shot(S4, 'Choose a delivery partner', 'Shipping asks who will deliver it. "Auto-assign by city" picks the partner who covers the customer\'s city with the fewest parcels.', { fullPage: false });
+    await page.locator('.ship-pick button::-p-text(Ship)').click();
     await settle();
-    await shot(S4, 'Order shipped', 'The admin clicks "Ship". The order moves to "shipped" and the next allowed step becomes "Deliver".', { fullPage: false, keepToasts: true });
+    await shot(S4, 'Shipped to Ravi', 'Jane lives in Bengaluru, so the order goes to Ravi Kumar, who covers South India.', { fullPage: false, keepToasts: true });
+    await go('/admin/fleet');
+    await shot(S4, 'Delivery fleet', 'Every delivery partner with their zone, cities and live load, plus everything out for delivery and the cash still to collect.');
     await go('/admin/products');
     await shot(S4, 'Products', 'Product list with search, visibility and stock, plus edit and delete actions.');
     await page.locator('a::-p-text(Edit)').click();
     await settle();
     await shot(S4, 'Edit a product', 'Product editor with photo upload, main-image choice, price, discount, stock and featured flag.');
-    await go('/admin/products/new');
-    await page.locator('button[type=submit]').click();
-    await sleep(300);
-    await shot(S4, 'Form validation', 'Required fields are highlighted when the admin tries to save an incomplete product.', { fullPage: false });
     await go('/admin/categories');
     await shot(S4, 'Categories', 'Create, rename and delete categories. A category that still has products cannot be deleted.');
     await go('/admin/users');
-    await shot(S4, 'Users', 'Registered customers and admins, with role changes and account removal.');
+    await shot(S4, 'Customers & staff', 'One account system. An admin can make any user a customer, an admin or a delivery partner, which changes the app they see after login.');
+
+    console.log('Delivery partner');
+    await logout();
+    await page.setViewport(MOBILE);
+    await login(RIDER);
+    await shot(S5, 'Delivery app: run sheet', 'Ravi logs in on his phone and gets the ShopCloud Delivery app, not the store: today\'s stops, cash to collect, and a card for each parcel with call and navigate buttons.', { fullPage: false });
+    await shot(S5, 'All stops', 'His full run sheet for South India, including Jane\'s new order. Cash-on-delivery stops show exactly how much to collect.');
+    const cards = await page.$$('article.job');
+    let target = null;
+    for (const c of cards) if ((await c.evaluate((el) => el.textContent)).includes(shortId)) target = c;
+    if (!target) throw new Error(`Order #${shortId} is not on the delivery run sheet`);
+    await target.scrollIntoView();
+    await (await target.$('button.deliver')).click();
+    await sleep(500);
+    await page.locator('.sheet input[type=checkbox]').click();
+    await sleep(200);
+    await shot(S5, 'Confirm delivery', 'Marking a parcel delivered opens a confirmation sheet. For cash on delivery he must confirm the amount collected; Jane paid by card, so he confirms the hand-over.', { fullPage: false });
+    await page.locator('.sheet button::-p-text(Confirm delivery)').click();
+    await settle();
+    await shot(S5, 'Delivered', 'The stop leaves his list and the counters update. A failed attempt (customer not available, wrong address…) can be logged instead and shows on the customer\'s order.', { fullPage: false, keepToasts: true });
 
     console.log('Customer again');
-    await page.evaluate(() => localStorage.clear());
-    await go('/login');
+    await logout();
+    await page.setViewport(DESKTOP);
     await login(CUSTOMER);
     await go(orderUrl);
-    await shot(S5, 'Order tracking', 'Back in Jane\'s account, the same order now shows "shipped" with the full timeline: placed, paid, shipped.');
+    await shot(S6, 'Order delivered', 'Back in Jane\'s account the order shows "Delivered by Ravi Kumar", with the full timeline: placed, paid, shipped and delivered.');
+    await go('/account/orders');
+    await shot(S6, 'My orders', 'Jane\'s order history with payment and delivery status.');
     await page.locator('button::-p-text(Hi,)').click();
     await sleep(300);
-    await shot(S5, 'Account menu and logout', 'The account menu shows who is signed in, with links to orders, profile and log out.', { fullPage: false });
+    await shot(S6, 'Account menu and logout', 'The account menu shows who is signed in, with links to orders, profile and log out.', { fullPage: false });
     await page.locator('.dropdown button::-p-text(Log out)').click();
     await settle();
-    await shot(S5, 'Logged out', 'Logging out returns to the login page. Store pages are not reachable again until the next login.', { fullPage: false });
+    await shot(S6, 'Logged out', 'Logging out returns to the public landing page. Store pages are not reachable again until the next login.', { fullPage: false });
 
     console.log('Mobile');
     await page.setViewport(MOBILE);
     await go('/login');
-    await shot(S6, 'Mobile login', 'Mobile layout (390 px wide): the brand panel shrinks to a header above the form.');
+    await shot(S7, 'Mobile login', 'Mobile layout (390 px wide): the 3D scene shrinks to a banner above the form.');
     await login(CUSTOMER);
-    await shot(S6, 'Mobile home', 'The menu collapses behind a button and the search bar moves below the logo.');
+    await shot(S7, 'Mobile shop', 'The customer\'s shop and "For you" panel in a single column; the menu collapses behind a button.');
     await go('/product/samsung-galaxy-s10');
-    await shot(S6, 'Mobile product page', 'Product details and reviews in a single column.');
+    await shot(S7, 'Mobile product page', 'Product details and reviews in a single column.');
     await page.setViewport(DESKTOP);
     await go('/this-page-does-not-exist');
-    await shot(S6, 'Page not found', 'A friendly 404 page for unknown addresses.', { fullPage: false });
+    await shot(S7, 'Page not found', 'An animated 404 page with a glitch effect for unknown addresses.', { fullPage: false });
 
     console.log('Building PDF');
     await buildPdf(browser);

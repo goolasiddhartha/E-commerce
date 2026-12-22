@@ -3,7 +3,7 @@ const { rateLimit } = require('express-rate-limit');
 const env = require('../config/env');
 const v = require('../validators');
 const validate = require('../middleware/validate');
-const { protect, optionalAuth, admin } = require('../middleware/auth');
+const { protect, optionalAuth, admin, delivery } = require('../middleware/auth');
 const { upload } = require('../middleware/upload');
 const ApiError = require('../utils/ApiError');
 
@@ -13,6 +13,8 @@ const products = require('../controllers/productController');
 const cart = require('../controllers/cartController');
 const orders = require('../controllers/orderController');
 const adminCtl = require('../controllers/adminController');
+const deliveryCtl = require('../controllers/deliveryController');
+const wishlist = require('../controllers/wishlistController');
 
 const router = Router();
 
@@ -56,6 +58,11 @@ router.put('/cart/items/:productId', protect, validate(v.cartUpdate), cart.updat
 router.delete('/cart/items/:productId', protect, cart.removeItem);
 router.delete('/cart', protect, cart.clearCart);
 
+// Wishlist
+router.get('/wishlist', protect, wishlist.getWishlist);
+router.post('/wishlist/:productId', protect, wishlist.addToWishlist);
+router.delete('/wishlist/:productId', protect, wishlist.removeFromWishlist);
+
 // Orders
 router.post('/orders', protect, validate(v.createOrder), orders.createOrder);
 router.get('/orders/mine', protect, orders.myOrders);
@@ -70,6 +77,13 @@ router.get('/admin/stats', protect, admin, adminCtl.getStats);
 router.get('/admin/users', protect, admin, adminCtl.listUsers);
 router.put('/admin/users/:id/role', protect, admin, validate(v.userRole), adminCtl.updateUserRole);
 router.delete('/admin/users/:id', protect, admin, adminCtl.deleteUser);
+
+router.get('/admin/delivery-partners', protect, admin, adminCtl.listPartners);
+
+// Delivery partners
+router.get('/delivery/orders', protect, delivery, deliveryCtl.listDeliveries);
+router.post('/delivery/orders/:id/deliver', protect, delivery, validate(v.deliver), deliveryCtl.markDelivered);
+router.post('/delivery/orders/:id/attempt', protect, delivery, validate(v.deliveryAttempt), deliveryCtl.failedAttempt);
 
 // Uploads
 router.post('/upload', protect, admin, upload.single('image'), (req, res) => {

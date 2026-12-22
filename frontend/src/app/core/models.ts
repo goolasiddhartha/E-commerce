@@ -1,4 +1,4 @@
-export type Role = 'customer' | 'admin';
+export type Role = 'customer' | 'admin' | 'delivery';
 export type OrderStatus = 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
 export type PaymentMethod = 'card' | 'cod';
 
@@ -16,8 +16,24 @@ export interface User {
   name: string;
   email: string;
   role: Role;
+  phone?: string;
+  zone?: string;
+  serviceCities?: string[];
   shippingAddress?: Address;
   createdAt: string;
+}
+
+export type DeliveryPartnerRef = Pick<User, '_id' | 'name' | 'phone' | 'zone'>;
+
+export interface DeliveryPartner extends DeliveryPartnerRef {
+  serviceCities: string[];
+  active: number;
+  deliveredToday: number;
+}
+
+export interface DeliveryRun {
+  items: Order[];
+  summary: { toDeliver: number; codToCollect: number; deliveredToday: number; cashCollectedToday: number; deliveredTotal: number };
 }
 
 export interface AuthResponse {
@@ -128,6 +144,8 @@ export interface Order {
   paidAt?: string;
   status: OrderStatus;
   deliveredAt?: string;
+  deliveryPartner?: DeliveryPartnerRef | string | null;
+  deliveryAttempts?: { at: string; reason: string }[];
   statusHistory: { status: OrderStatus; at: string; note?: string }[];
   createdAt: string;
 }

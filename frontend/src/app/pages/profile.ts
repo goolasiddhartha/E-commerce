@@ -1,5 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../core/auth.service';
@@ -8,9 +9,10 @@ import { Address } from '../core/models';
 
 @Component({
   selector: 'app-profile',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, RouterLink],
   template: `
     <div class="container page narrow">
+      <nav class="crumbs"><a routerLink="/account">My account</a> / Profile &amp; address</nav>
       <div class="page-head">
         <div>
           <h1>Profile</h1>
@@ -55,7 +57,7 @@ import { Address } from '../core/models';
       </form>
     </div>
   `,
-  styles: `.narrow { max-width: 760px; }`,
+  styles: `.narrow { max-width: 760px; } .crumbs { color: var(--c-muted); font-size: 0.85rem; margin-bottom: 8px; } .crumbs a { color: var(--t-violet); }`,
 })
 export class ProfilePage {
   protected auth = inject(AuthService);

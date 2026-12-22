@@ -1,22 +1,25 @@
-import { Component, computed, effect, inject, input, signal } from '@angular/core';
+import { Component, ElementRef, computed, effect, inject, input, signal, viewChild } from '@angular/core';
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { rxResource } from '@angular/core/rxjs-interop';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, map, of } from 'rxjs';
+import { ProductCard } from '../shared/product-card';
+import { flyToCart } from '../motion/fly-to-cart';
 import { CatalogService } from '../core/catalog.service';
 import { CartService } from '../core/cart.service';
+import { WishlistService } from '../core/wishlist.service';
 import { AuthService } from '../core/auth.service';
 import { ToastService } from '../core/toast.service';
 import { Stars } from '../shared/stars';
 
 @Component({
   selector: 'app-product-detail',
-  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, Stars],
+  imports: [CurrencyPipe, DatePipe, FormsModule, RouterLink, Stars, ProductCard],
   template: `
     <div class="container page">
       @if (product.isLoading() && !product.value()) {
-        <div class="spinner"></div>
+        <div class="detail"><div class="skeleton" style="aspect-ratio: 1"></div><div class="stack"><div class="skeleton" style="height: 40px; width: 60%"></div><div class="skeleton" style="height: 24px; width: 30%"></div><div class="skeleton" style="height: 160px"></div></div></div>
       } @else if (product.error()) {
         <div class="empty card">
           <h3>Product not found</h3>
@@ -31,9 +34,11 @@ import { Stars } from '../shared/stars';
 
         <div class="detail">
           <div class="gallery">
-            <div class="main-img">
+            <div class="main-img photo" (pointermove)="zoom($event)" data-cursor="Zoom">
               @if (activeImage()) {
-                <img [src]="activeImage()" [alt]="p.name" />
+                @for (src of [activeImage()]; track src) {
+                  <img #mainImg [src]="src" [alt]="p.name" />
+                }
               } @else {
                 <div class="noimg">No image</div>
               }
@@ -41,7 +46,7 @@ import { Stars } from '../shared/stars';
             @if (p.images.length > 1) {
               <div class="thumbs">
                 @for (img of p.images; track img; let i = $index) {
-                  <button [class.active]="i === imageIndex()" (click)="imageIndex.set(i)" [attr.aria-label]="'Image ' + (i + 1)">
+                  <button class="photo" [class.active]="i === imageIndex()" (click)="imageIndex.set(i)" [attr.aria-label]="'Image ' + (i + 1)">
                     <img [src]="img" alt="" />
                   </button>
                 }
@@ -50,7 +55,7 @@ import { Stars } from '../shared/stars';
           </div>
 
           <div class="info">
-            <div class="muted small upper">{{ p.brand }}</div>
+            <div class="eyebrow">{{ p.brand }} · {{ p.category.name }}</div>
             <h1>{{ p.name }}</h1>
             <app-stars [rating]="p.rating" [count]="p.numReviews" />
 
@@ -79,25 +84,40 @@ import { Stars } from '../shared/stars';
                   <span>{{ qty() }}</span>
                   <button (click)="qty.set(qty() + 1)" [disabled]="qty() >= p.countInStock" aria-label="Increase quantity">+</button>
                 </div>
-                <button class="btn btn-lg grow" (click)="addToCart()" [disabled]="busy()">Add to cart</button>
+                <button class="btn btn-lg grow" (click)="addToCart()" [disabled]="busy()" data-magnetic="0.12">Add to cart</button>
               </div>
               <button class="btn btn-outline btn-block mt" (click)="buyNow()" [disabled]="busy()">Buy now</button>
             }
+            <button class="save" [class.on]="wishlist.has(p._id)" (click)="wishlist.toggle(p)" [attr.aria-pressed]="wishlist.has(p._id)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" /></svg>
+              @if (wishlist.has(p._id)) { Saved to your wishlist } @else { Save to wishlist }
+            </button>
 
-            <ul class="perks small muted">
-              <li>Free shipping on orders over ₹999</li>
-              <li>Cancel any time before your order ships</li>
-              <li>Category: {{ p.category.name }}</li>
-            </ul>
+            <div class="perks">
+              <div><span>🚚</span><div><strong>Free delivery</strong><small>On orders over ₹999 · 2–4 days</small></div></div>
+              <div><span>🛡️</span><div><strong>Brand warranty</strong><small>Genuine product with GST invoice</small></div></div>
+              <div><span>↩️</span><div><strong>Cancel anytime</strong><small>Before your order ships</small></div></div>
+            </div>
           </div>
         </div>
 
+        @if (related(); as items) {
+          @if (items.length) {
+            <section class="related">
+              <div class="row-between" data-reveal><h2>You may also like</h2><a [routerLink]="['/shop']" [queryParams]="{ category: p.category.slug }">More {{ p.category.name }} →</a></div>
+              <div class="grid-products" data-stagger>
+                @for (r of items; track r._id) { <app-product-card [product]="r" /> }
+              </div>
+            </section>
+          }
+        }
+
         <section class="reviews">
-          <h2>Customer reviews</h2>
+          <h2 data-reveal>Customer reviews</h2>
           <div class="reviews-grid">
             <div>
               @for (r of p.reviews; track r._id) {
-                <div class="review card">
+                <div class="review card" data-reveal>
                   <div class="row-between">
                     <strong>{{ r.name }}</strong>
                     <span class="muted small">{{ r.createdAt | date: 'mediumDate' }}</span>
@@ -143,27 +163,48 @@ import { Stars } from '../shared/stars';
     </div>
   `,
   styles: `
-    .crumbs { margin-bottom: 18px; }
-    .detail { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; }
-    .main-img { aspect-ratio: 1; border-radius: var(--radius); overflow: hidden; background: #fff; padding: 24px; border: 1px solid var(--c-border); }
-    .main-img img { width: 100%; height: 100%; object-fit: contain; }
-    .noimg { display: grid; place-items: center; height: 100%; color: var(--c-muted); }
-    .thumbs { display: flex; gap: 10px; margin-top: 12px; }
-    .thumbs button { width: 72px; height: 72px; padding: 4px; background: #fff !important; border: 2px solid var(--c-border); border-radius: 10px; overflow: hidden; cursor: pointer; background: none; }
-    .thumbs button.active { border-color: var(--c-primary); }
+    .save { display: inline-flex; align-items: center; gap: 8px; margin-top: 14px; background: none; border: 0; color: var(--c-text-2); font: inherit; font-weight: 500; cursor: pointer; padding: 6px 0; }
+    .save svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+    .save:hover { color: var(--c-strong); }
+    .save.on { color: #ff5c8a; }
+    .save.on svg { fill: currentColor; }
+    .crumbs { margin-bottom: 22px; }
+    .crumbs a { color: var(--c-muted); }
+    .crumbs a:hover { color: var(--c-strong); }
+    .detail { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: start; }
+    .gallery { position: sticky; top: 130px; animation: rise 1s var(--ease) both; }
+    @keyframes rise { from { opacity: 0; transform: translateY(30px) scale(0.98); filter: blur(8px); } }
+    .main-img { position: relative; aspect-ratio: 1; border-radius: 28px; overflow: hidden; padding: 40px; box-shadow: 0 40px 80px -40px rgb(139 123 255 / 0.5); }
+    .main-img img { width: 100%; height: 100%; object-fit: contain; transition: transform 0.5s var(--ease); transform-origin: var(--zx, 50%) var(--zy, 50%); animation: swap 0.7s var(--ease); }
+    .main-img:hover img { transform: scale(1.7); }
+    @keyframes swap { from { opacity: 0; transform: scale(0.94); } }
+    .noimg { display: grid; place-items: center; height: 100%; color: #64748b; }
+    .thumbs { display: flex; gap: 12px; margin-top: 14px; }
+    .thumbs button { width: 78px; height: 78px; padding: 6px; border: 2px solid transparent; border-radius: 16px; overflow: hidden; cursor: pointer; opacity: 0.6; transition: opacity 0.3s, border-color 0.3s, transform 0.4s var(--ease); }
+    .thumbs button:hover { opacity: 1; transform: translateY(-3px); }
+    .thumbs button.active { border-color: var(--c-primary); opacity: 1; box-shadow: 0 0 0 4px rgb(139 123 255 / 0.2); }
     .thumbs img { width: 100%; height: 100%; object-fit: contain; }
-    .upper { text-transform: uppercase; letter-spacing: 0.06em; }
-    .info h1 { margin: 4px 0 8px; }
-    .price-big { font-size: 1.8rem; font-weight: 700; margin: 16px 0 10px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-    .desc { color: #374151; margin: 18px 0; white-space: pre-line; }
+    .info { animation: rise 1s 0.12s var(--ease) both; }
+    .info h1 { font-size: clamp(2rem, 3.4vw, 3rem); margin: 12px 0 10px; line-height: 1.05; }
+    .price-big { font-family: var(--font-display); font-size: 2.3rem; font-weight: 650; margin: 20px 0 12px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .desc { color: var(--c-text-2); margin: 20px 0 26px; white-space: pre-line; font-size: 1.02rem; }
     .buy { flex-wrap: nowrap; }
-    .perks { margin-top: 24px; padding-left: 18px; }
-    .reviews { margin-top: 48px; }
+    .perks { margin-top: 28px; display: grid; gap: 10px; }
+    .perks > div { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 16px; background: var(--c-surface); border: 1px solid var(--c-border); }
+    .perks > div > span { font-size: 1.3rem; }
+    .perks strong { display: block; font-size: 0.92rem; }
+    .perks small { color: var(--c-muted); }
+    .related { margin-top: 80px; }
+    .related h2 { margin: 0; }
+    .related .row-between { margin-bottom: 22px; }
+    .reviews { margin-top: 72px; }
     .reviews-grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 24px; align-items: start; }
-    .review { margin-bottom: 12px; padding: 16px; }
-    .review p { margin: 8px 0 0; }
+    .review { margin-bottom: 12px; padding: 18px; }
+    .review p { margin: 8px 0 0; color: var(--c-text-2); }
+    .review-form { position: sticky; top: 130px; }
     @media (max-width: 860px) {
       .detail, .reviews-grid { grid-template-columns: 1fr; }
+      .gallery, .review-form { position: static; }
     }
   `,
 })
@@ -172,6 +213,7 @@ export class ProductDetailPage {
 
   private catalog = inject(CatalogService);
   private cart = inject(CartService);
+  protected wishlist = inject(WishlistService);
   private toast = inject(ToastService);
   private router = inject(Router);
   protected auth = inject(AuthService);
@@ -186,6 +228,20 @@ export class ProductDetailPage {
   protected busy = signal(false);
   protected reviewRating = signal(5);
   protected reviewComment = signal('');
+
+  private mainImg = viewChild<ElementRef<HTMLImageElement>>('mainImg');
+  protected related = rxResource({
+    params: () => this.product.value(),
+    stream: ({ params: p }) =>
+      p ? this.catalog.products({ category: p.category.slug, limit: 5 }).pipe(map((r) => r.items.filter((x) => x._id !== p._id).slice(0, 4))) : of([]),
+  }).value;
+
+  protected zoom(e: PointerEvent) {
+    const el = e.currentTarget as HTMLElement;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--zx', `${((e.clientX - r.left) / r.width) * 100}%`);
+    el.style.setProperty('--zy', `${((e.clientY - r.top) / r.height) * 100}%`);
+  }
 
   protected activeImage = computed(() => this.product.value()?.images[this.imageIndex()] ?? null);
   protected myReview = computed(() => this.product.value()?.reviews?.find((r) => r.user === this.auth.user()?._id));
@@ -210,6 +266,7 @@ export class ProductDetailPage {
     if (!p) return false;
     this.busy.set(true);
     try {
+      flyToCart(this.mainImg()?.nativeElement);
       await this.cart.add(p, this.qty());
       this.toast.success(`${p.name} added to cart`);
       return true;

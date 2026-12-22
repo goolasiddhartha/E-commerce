@@ -20,11 +20,32 @@ async function restoreStock(items) {
   );
 }
 
+const PARTNER_FIELDS = 'name phone zone';
+
 async function loadOrderFor(req) {
-  const order = await Order.findById(req.params.id).populate('user', 'name email');
+  const order = await Order.findById(req.params.id).populate('user', 'name email').populate('deliveryPartner', PARTNER_FIELDS);
   if (!order) throw ApiError.notFound('Order not found');
-  if (req.user.role !== 'admin' && !order.user?._id.equals(req.user._id)) throw ApiError.notFound('Order not found');
+  const isOwner = order.user?._id.equals(req.user._id);
+  const isCarrier = req.user.role === 'delivery' && order.deliveryPartner?._id.equals(req.user._id);
+  if (req.user.role !== 'admin' && !isOwner && !isCarrier) throw ApiError.notFound('Order not found');
   return order;
+}
+
+// Pick who carries a shipped order: the requested partner, else the partner covering
+// the customer's city with the fewest active deliveries, else the least busy partner.
+async function choosePartner(order, requestedId) {
+  if (requestedId) {
+    const partner = await User.findOne({ _id: requestedId, role: 'delivery' });
+    if (!partner) throw ApiError.badRequest('Delivery partner not found');
+    return partner;
+  }
+  const partners = await User.find({ role: 'delivery' });
+  if (!partners.length) return null;
+  const city = order.shippingAddress?.city?.toLowerCase();
+  const local = partners.filter((p) => p.serviceCities?.some((c) => c.toLowerCase() === city));
+  const pool = local.length ? local : partners;
+  const loads = await Promise.all(pool.map((p) => Order.countDocuments({ deliveryPartner: p._id, status: 'shipped' })));
+  return pool[loads.indexOf(Math.min(...loads))];
 }
 
 async function createOrder(req, res) {
@@ -83,7 +104,7 @@ async function createOrder(req, res) {
 }
 
 async function myOrders(req, res) {
-  const orders = await Order.find({ user: req.user._id }).sort({ createdAt: -1 }).lean();
+  const orders = await Order.find({ user: req.user._id }).populate('deliveryPartner', PARTNER_FIELDS).sort({ createdAt: -1 }).lean();
   res.json(orders);
 }
 
@@ -108,9 +129,16 @@ async function payOrder(req, res) {
   res.json(order);
 }
 
-async function applyStatus(order, status, note) {
+async function applyStatus(order, status, note, { partnerId } = {}) {
   if (!TRANSITIONS[order.status].includes(status)) {
     throw ApiError.badRequest(`Cannot change status from ${order.status} to ${status}`);
+  }
+  if (status === 'shipped') {
+    const partner = await choosePartner(order, partnerId);
+    if (partner) {
+      order.deliveryPartner = partner._id;
+      if (!note || note === 'Marked shipped') note = `Shipped · handed to ${partner.name} for delivery`;
+    }
   }
   order.status = status;
   order.statusHistory.push({ status, note });
@@ -123,6 +151,7 @@ async function applyStatus(order, status, note) {
   }
   if (status === 'cancelled') await restoreStock(order.items);
   await order.save();
+  await order.populate('deliveryPartner', PARTNER_FIELDS);
   return order;
 }
 
@@ -143,6 +172,7 @@ async function listOrders(req, res) {
   const [items, total] = await Promise.all([
     Order.find(filter)
       .populate('user', 'name email')
+      .populate('deliveryPartner', PARTNER_FIELDS)
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
@@ -155,7 +185,9 @@ async function listOrders(req, res) {
 async function updateOrderStatus(req, res) {
   const order = await Order.findById(req.params.id).populate('user', 'name email');
   if (!order) throw ApiError.notFound('Order not found');
-  res.json(await applyStatus(order, req.body.status, req.body.note || `Marked ${req.body.status}`));
+  res.json(
+    await applyStatus(order, req.body.status, req.body.note || `Marked ${req.body.status}`, { partnerId: req.body.deliveryPartner })
+  );
 }
 
-module.exports = { createOrder, myOrders, getOrder, payOrder, cancelOrder, listOrders, updateOrderStatus };
+module.exports = { createOrder, myOrders, getOrder, payOrder, cancelOrder, listOrders, updateOrderStatus, applyStatus, PARTNER_FIELDS };

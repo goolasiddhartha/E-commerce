@@ -111,11 +111,11 @@ import { ToastService, errorMessage } from '../core/toast.service';
   styles: `
     .layout { display: grid; grid-template-columns: 1fr 320px; gap: 24px; align-items: start; }
     .images { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; }
-    .img { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 1px solid var(--c-border); }
+    .img { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; border: 1px solid var(--c-border); background: var(--c-photo); }
     .img img { width: 100%; height: 100%; object-fit: contain; }
     .main-tag { position: absolute; top: 6px; left: 6px; background: var(--c-primary); color: #fff; font-size: 0.7rem; padding: 2px 8px; border-radius: 999px; font-weight: 700; }
     .img-actions { position: absolute; top: 6px; right: 6px; display: flex; gap: 4px; }
-    .img-actions button { width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgb(255 255 255 / 0.92); cursor: pointer; font-size: 0.8rem; }
+    .img-actions button { width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgb(var(--ink) / 0.92); cursor: pointer; font-size: 0.8rem; }
     .upload { aspect-ratio: 1; border: 2px dashed var(--c-border); border-radius: 10px; display: grid; place-items: center; color: var(--c-muted); cursor: pointer; font-weight: 600; text-align: center; padding: 8px; }
     .upload:hover { border-color: var(--c-primary); color: var(--c-primary); }
     .upload.busy { pointer-events: none; opacity: 0.6; }

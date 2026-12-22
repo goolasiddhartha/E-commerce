@@ -15,10 +15,17 @@ import { ToastService } from '../core/toast.service';
       @if (cart.cart(); as c) {
         @if (c.items.length) {
           <div class="layout">
-            <div class="card items">
+            <div class="card items" data-reveal>
+              <div class="ship" [class.free]="c.itemsPrice >= 999">
+                <div class="small">
+                  @if (c.itemsPrice >= 999) { 🎉 You've unlocked <strong>free shipping</strong> }
+                  @else { Add <strong>{{ 999 - c.itemsPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</strong> more for free shipping }
+                </div>
+                <div class="ship-bar"><i [style.width.%]="shipPct(c.itemsPrice)"></i></div>
+              </div>
               @for (item of c.items; track item.product._id) {
-                <div class="line">
-                  <a [routerLink]="['/product', item.product.slug]" class="img">
+                <div class="line" animate.leave="leaving">
+                  <a [routerLink]="['/product', item.product.slug]" class="img photo">
                     @if (item.product.image) {
                       <img [src]="item.product.image" [alt]="item.product.name" />
                     }
@@ -45,7 +52,7 @@ import { ToastService } from '../core/toast.service';
               </div>
             </div>
 
-            <aside class="card summary">
+            <aside class="card summary" data-reveal="1">
               <h3>Order summary</h3>
               <div class="summary-line"><span>Items ({{ c.itemCount }})</span><span>{{ c.itemsPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
               @if (auth.isLoggedIn()) {
@@ -56,16 +63,14 @@ import { ToastService } from '../core/toast.service';
                 <div class="summary-line muted small"><span>Shipping & tax</span><span>Calculated at checkout</span></div>
                 <div class="summary-line total"><span>Subtotal</span><span>{{ c.itemsPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
               }
-              @if (c.itemsPrice < 999) {
-                <p class="small muted">Add {{ 999 - c.itemsPrice | currency: 'INR' : 'symbol' : '1.0-0' }} more for free shipping.</p>
-              }
-              <button class="btn btn-lg btn-block mt" (click)="checkout()">
+              <button class="btn btn-lg btn-block mt" (click)="checkout()" data-magnetic="0.12">
                 {{ auth.isLoggedIn() ? 'Proceed to checkout' : 'Log in to checkout' }}
               </button>
             </aside>
           </div>
         } @else {
           <div class="empty card">
+            <div class="bag" aria-hidden="true">🛍️</div>
             <h3>Your cart is empty</h3>
             <p>Looks like you haven't added anything yet.</p>
             <a routerLink="/shop" class="btn">Start shopping</a>
@@ -75,15 +80,26 @@ import { ToastService } from '../core/toast.service';
     </div>
   `,
   styles: `
-    .layout { display: grid; grid-template-columns: 1fr 340px; gap: 24px; align-items: start; }
-    .line { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--c-border); }
-    .line:first-child { padding-top: 0; }
-    .img { width: 80px; height: 80px; border-radius: 10px; overflow: hidden; background: #fff; border: 1px solid var(--c-border); padding: 4px; flex-shrink: 0; }
+    .layout { display: grid; grid-template-columns: 1fr 360px; gap: 24px; align-items: start; }
+    .ship { padding: 14px 16px; margin-bottom: 8px; border-radius: 16px; background: var(--c-surface); border: 1px solid var(--c-border); }
+    .ship.free { border-color: rgb(52 211 153 / 0.35); background: var(--c-success-50); }
+    .ship-bar { height: 6px; border-radius: 6px; margin-top: 10px; background: rgb(var(--ink) / 0.08); overflow: hidden; }
+    .ship-bar i { display: block; height: 100%; border-radius: 6px; background: var(--grad); transition: width 0.9s var(--ease); }
+    .ship.free .ship-bar i { background: linear-gradient(90deg, #10b981, #22d3ee); }
+    .line { display: flex; align-items: center; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--c-border); animation: line-in 0.6s var(--ease) both; }
+    .line:last-of-type { border-bottom: 0; }
+    @keyframes line-in { from { opacity: 0; transform: translateX(-16px); } }
+    .line.leaving { animation: line-out 0.45s var(--ease) forwards; }
+    @keyframes line-out { to { opacity: 0; transform: translateX(40px); height: 0; padding: 0; margin: 0; } }
+    .img { width: 86px; height: 86px; border-radius: 16px; overflow: hidden; padding: 6px; flex-shrink: 0; transition: transform 0.5s var(--ease); }
+    .img:hover { transform: scale(1.05) rotate(-2deg); }
     .img img { width: 100%; height: 100%; object-fit: contain; }
     .name { color: var(--c-text); font-weight: 600; }
     .warn { color: var(--c-warning); }
-    .line-total { font-weight: 700; min-width: 90px; text-align: right; }
-    .summary { position: sticky; top: 86px; }
+    .line-total { font-family: var(--font-display); font-weight: 650; min-width: 100px; text-align: right; }
+    .summary { position: sticky; top: 130px; }
+    .bag { font-size: 4rem; animation: float 3s ease-in-out infinite; margin-bottom: 8px; }
+    @keyframes float { 50% { transform: translateY(-10px) rotate(-6deg); } }
     @media (max-width: 860px) {
       .layout { grid-template-columns: 1fr; }
       .line { flex-wrap: wrap; }
@@ -92,6 +108,10 @@ import { ToastService } from '../core/toast.service';
   `,
 })
 export class CartPage {
+  protected shipPct(items: number) {
+    return Math.min(100, (items / 999) * 100);
+  }
+
   protected cart = inject(CartService);
   protected auth = inject(AuthService);
   private toast = inject(ToastService);

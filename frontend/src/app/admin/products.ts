@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, inject, signal, effect, input, untracked } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -75,9 +75,21 @@ export class AdminProducts {
   private catalog = inject(CatalogService);
   private toast = inject(ToastService);
 
+  readonly qParam = input<string>(undefined, { alias: 'q' });
   protected q = signal('');
   protected page = signal(1);
   private appliedQ = signal('');
+
+  constructor() {
+    effect(() => {
+      const q = this.qParam() ?? '';
+      untracked(() => {
+        this.q.set(q);
+        this.appliedQ.set(q);
+        this.page.set(1);
+      });
+    });
+  }
 
   protected products = rxResource({
     params: () => ({ q: this.appliedQ(), page: this.page(), limit: 15, all: true, sort: 'name' }),

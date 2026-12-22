@@ -1,236 +1,291 @@
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { CurrencyPipe, DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
-import { AuthService } from '../core/auth.service';
+import { Router, RouterLink } from '@angular/router';
 import { CatalogService } from '../core/catalog.service';
-import { OrderService } from '../core/order.service';
-import { ProductCard } from '../shared/product-card';
+import { ToastService } from '../core/toast.service';
+import { DeviceScene } from '../three/device-scene';
+import { CountUp } from '../motion/count-up';
+import { MotionService } from '../motion/motion.service';
+import { ThemeToggle } from '../shared/theme-toggle';
 
-const STATUS_TEXT: Record<string, string> = {
-  pending: 'Waiting for payment confirmation',
-  processing: 'Being packed at our warehouse',
-  shipped: 'On its way to you',
-  delivered: 'Delivered',
-  cancelled: 'Cancelled',
-};
+const HEADLINE = ['The', 'latest', 'tech,', '|', 'beautifully', 'priced.'];
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, ProductCard, CurrencyPipe, DatePipe],
+  imports: [RouterLink, DeviceScene, CountUp, ThemeToggle],
   template: `
-    <section class="hero">
-      <div class="container hero-inner">
-        <div>
-          <span class="eyebrow">{{ greeting() }}, {{ firstName() }} 👋</span>
-          <h1>The latest tech,<br />at prices that make sense.</h1>
-          <p>Smartphones, laptops, tablets and audio from Apple, Samsung, Dell, Asus and more. Free shipping on orders over ₹999.</p>
-          <div class="row">
-            <a routerLink="/shop" class="btn btn-lg">Shop all products</a>
-            <a href="#deals" class="btn btn-lg btn-outline">Today's deals</a>
-          </div>
-          <div class="stats">
-            <div><strong>{{ total() ?? '—' }}</strong><span>products</span></div>
-            <div><strong>{{ categories()?.length ?? '—' }}</strong><span>categories</span></div>
-            <div><strong>2–4 days</strong><span>delivery</span></div>
-          </div>
+    <!-- Public landing page for visitors who are not logged in. Logged-in users never see it:
+         the guest guard sends them straight to their own app (shop, admin console or delivery app). -->
+    <header class="lnav" [class.scrolled]="motion.progress() > 0.002">
+      <div class="container lnav-bar">
+        <a routerLink="/" class="logo" aria-label="ShopCloud"><span class="mark">S</span><span>Shop<b>Cloud</b></span></a>
+        <nav class="anchors">
+          <button (click)="motion.scrollTo('#categories')">Categories</button>
+          <button (click)="motion.scrollTo('#how')">How it works</button>
+          <button (click)="motion.scrollTo('#why')">Why ShopCloud</button>
+        </nav>
+        <div class="auth-ctas">
+          <app-theme-toggle />
+          <a routerLink="/login" class="btn btn-ghost">Log in</a>
+          <a routerLink="/register" class="btn" data-magnetic="0.2">Create account</a>
         </div>
-        @if (heroItems(); as items) {
-          <div class="hero-art">
-            @for (p of items; track p._id; let i = $index) {
-              <a class="float f{{ i }}" [routerLink]="['/product', p.slug]" [title]="p.name">
-                <img [src]="p.images[0]" [alt]="p.name" />
-                <span>{{ p.name }}</span>
-                <b>{{ p.price | currency: 'INR' : 'symbol' : '1.0-0' }}</b>
-              </a>
-            }
-          </div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="scene">
+        @if (sceneProducts(); as ps) {
+          <app-device-scene variant="hero" [products]="ps" [hint]="true" (pick)="openCategory($event)">
+            <div class="fallback-art">
+              @for (p of ps.slice(0, 3); track p.name) {
+                <img class="photo" [src]="p.image" [alt]="p.name" />
+              }
+            </div>
+          </app-device-scene>
         }
       </div>
+      <div class="container hero-inner">
+        <div class="copy">
+          <span class="eyebrow">Electronics · Gadgets · Accessories</span>
+          <h1 class="split">
+            @for (w of headline; track $index) {
+              @if (w === '|') { <br /> } @else {
+                <span class="w"><span [style.--i]="$index" [class.grad-text]="$index > 3">{{ w }}</span></span>{{ ' ' }}
+              }
+            }
+          </h1>
+          <p class="lead" data-reveal="3">
+            Smartphones, laptops, tablets and audio from Apple, Samsung, Dell, Asus and more.
+            Genuine products, 18% GST included at checkout, free shipping over ₹999.
+          </p>
+          <div class="row ctas" data-reveal="4">
+            <a routerLink="/register" class="btn btn-lg" data-magnetic>Start shopping →</a>
+            <a routerLink="/login" class="btn btn-lg btn-outline" data-magnetic>I have an account</a>
+          </div>
+          <div class="stats" data-reveal="5">
+            <div><strong><app-count [value]="total() ?? 0" /></strong><span>products</span></div>
+            <div><strong><app-count [value]="categories()?.length ?? 0" /></strong><span>categories</span></div>
+            <div><strong>2–4</strong><span>days delivery</span></div>
+          </div>
+        </div>
+      </div>
+      <button class="scroll-cue" (click)="motion.scrollTo('#explore')" aria-label="Scroll down"><span>Scroll</span><i></i></button>
     </section>
 
-    <div class="container page">
-      @if (lastOrder(); as o) {
-        <a class="track card" [routerLink]="['/orders', o._id]">
-          <img [src]="o.items[0].image" alt="" />
-          <div class="grow">
-            <div class="muted small">Your latest order · {{ o.createdAt | date: 'MMM d, y' }} · {{ o.totalPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</div>
-            <strong>{{ o.items[0].name }}@if (o.items.length > 1) { <span class="muted"> + {{ o.items.length - 1 }} more</span> }</strong>
-            <div class="small">{{ statusText(o.status) }}</div>
-          </div>
-          <span class="badge" [class]="o.status">{{ o.status }}</span>
-          <span class="go">Track order →</span>
-        </a>
-      }
+    <div class="container page" id="explore">
 
-      <section class="mb">
-        <div class="row-between mb">
-          <h2>Shop by category</h2>
-          <a routerLink="/shop">View all →</a>
+      <section class="section" id="categories">
+        <div class="head" data-reveal>
+          <div>
+            <span class="eyebrow">Categories</span>
+            <h2>Shop by category</h2>
+          </div>
+          <a routerLink="/shop" class="more">View all →</a>
         </div>
         @if (categories(); as cats) {
-          <div class="cats">
-            @for (c of cats; track c._id) {
-              <a class="cat" [routerLink]="['/shop']" [queryParams]="{ category: c.slug }">
-                <img [src]="c.image" [alt]="c.name" loading="lazy" />
-                <strong>{{ c.name }}</strong>
-                <span class="muted small">{{ c.productCount }} products</span>
+          <div class="cats" data-stagger>
+            @for (c of cats; track c._id; let i = $index) {
+              <a class="cat" [routerLink]="['/shop']" [queryParams]="{ category: c.slug }" data-tilt="10" data-cursor="Open">
+                <div class="photo pic"><img [src]="c.image" [alt]="c.name" loading="lazy" /></div>
+                <div class="cat-meta">
+                  <strong>{{ c.name }}</strong>
+                  <span>{{ c.productCount }} products</span>
+                </div>
+                <span class="arrow">→</span>
               </a>
             }
           </div>
         } @else {
-          <div class="spinner"></div>
+          <div class="cats">@for (i of [1, 2, 3, 4, 5]; track i) { <div class="skeleton" style="height: 240px"></div> }</div>
         }
       </section>
 
-      <section class="section" id="deals">
-        <div class="deals-head">
+      <section class="section" id="how">
+        <div class="head" data-reveal>
           <div>
-            <h2>Today's deals</h2>
-            <p class="muted">Limited-time prices on popular devices</p>
+            <span class="eyebrow">How it works</span>
+            <h2>From tap to doorstep</h2>
           </div>
-          <a routerLink="/shop" [queryParams]="{ sort: 'price_desc' }">See all →</a>
         </div>
-        @if (deals(); as items) {
-          <div class="grid-products">
-            @for (p of items; track p._id) {
-              <app-product-card [product]="p" />
-            }
-          </div>
-        } @else {
-          <div class="spinner"></div>
-        }
+        <ol class="flow" data-stagger>
+          <li><span class="n">1</span><strong>Order in a minute</strong><span class="muted">Pay by card or choose cash on delivery. GST invoice included.</span></li>
+          <li><span class="n">2</span><strong>Packed the same day</strong><span class="muted">Sealed stock from authorised distributors, checked before it leaves.</span></li>
+          <li><span class="n">3</span><strong>A real person delivers it</strong><span class="muted">See your delivery partner's name and call them from the order page.</span></li>
+          <li><span class="n">4</span><strong>Track every step</strong><span class="muted">Live status and updates in your account until it reaches you.</span></li>
+        </ol>
       </section>
 
-      <section class="perks">
-        <div class="perk"><span class="ico">🚚</span><div><strong>Free shipping</strong><span class="muted">On orders over ₹999</span></div></div>
-        <div class="perk"><span class="ico">🔒</span><div><strong>Secure checkout</strong><span class="muted">Card or cash on delivery</span></div></div>
-        <div class="perk"><span class="ico">📦</span><div><strong>Order tracking</strong><span class="muted">Follow every step</span></div></div>
-        <div class="perk"><span class="ico">↩️</span><div><strong>Easy cancellation</strong><span class="muted">Any time before shipping</span></div></div>
+      <section class="section bento" id="why" data-stagger>
+        <div class="tile big">
+          <span class="eyebrow">Why ShopCloud</span>
+          <h3>Genuine devices.<br /><span class="grad-text">Honest prices.</span></h3>
+          <p class="muted">Every product ships sealed from authorised distributors, with GST invoice and brand warranty.</p>
+          <div class="orbit" aria-hidden="true"><i></i><i></i><i></i></div>
+        </div>
+        <div class="tile"><span class="ico">🚚</span><strong>Free shipping</strong><span class="muted">On orders over ₹999, delivered in 2–4 days</span></div>
+        <div class="tile"><span class="ico">🔒</span><strong>Secure checkout</strong><span class="muted">Card or cash on delivery</span></div>
+        <div class="tile"><span class="ico">📦</span><strong>Live tracking</strong><span class="muted">Placed → packed → shipped → delivered</span></div>
+        <div class="tile"><span class="ico">↩️</span><strong>Easy cancellation</strong><span class="muted">Cancel any time before it ships</span></div>
       </section>
 
-      <section class="section">
-        <div class="row-between mb">
-          <h2>Featured products</h2>
-          <a routerLink="/shop" [queryParams]="{ featured: true }">See more →</a>
-        </div>
-        @if (featured(); as items) {
-          <div class="grid-products">
-            @for (p of items; track p._id) {
-              <app-product-card [product]="p" />
-            }
-          </div>
-        } @else {
-          <div class="spinner"></div>
-        }
-      </section>
-
-      <section class="section">
-        <div class="row-between mb">
-          <h2>Top rated by customers</h2>
-          <a routerLink="/shop" [queryParams]="{ sort: 'rating' }">See more →</a>
-        </div>
-        @if (topRated(); as items) {
-          <div class="grid-products">
-            @for (p of items; track p._id) {
-              <app-product-card [product]="p" />
-            }
-          </div>
-        }
-      </section>
     </div>
+
+    <section class="join container" data-reveal>
+      <div>
+        <h2>Ready to <span class="grad-text">upgrade?</span></h2>
+        <p class="muted">Create a free account to shop, track deliveries live and reorder in one tap.</p>
+      </div>
+      <div class="row">
+        <a routerLink="/register" class="btn btn-lg" data-magnetic>Create free account →</a>
+        <a routerLink="/login" class="btn btn-lg btn-outline">Log in</a>
+      </div>
+    </section>
+    <footer class="lfoot container">
+      <span>© {{ year }} ShopCloud · Cloud-Based E-Commerce Application</span>
+      <span class="muted">Store staff and delivery partners: <a routerLink="/login">log in here</a></span>
+    </footer>
   `,
   styles: `
-    .hero { background: radial-gradient(circle at 90% 20%, #cffafe 0, transparent 35%), linear-gradient(120deg, #eef2ff 0%, #f5f3ff 55%, #ecfeff 100%); padding: 56px 0 64px; overflow: hidden; }
-    .hero-inner { display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center; }
-    .hero h1 { font-size: 2.7rem; margin: 14px 0; letter-spacing: -0.03em; line-height: 1.12; }
-    .hero p { color: #475569; font-size: 1.08rem; max-width: 520px; margin-bottom: 24px; }
-    .eyebrow { display: inline-block; background: #fff; color: var(--c-primary); font-weight: 700; font-size: 0.85rem; padding: 6px 14px; border-radius: 999px; box-shadow: var(--shadow-sm); }
-    .stats { display: flex; gap: 32px; margin-top: 28px; }
+    .lnav { position: fixed; top: 0; left: 0; right: 0; z-index: 50; transition: background 0.4s, border-color 0.4s, backdrop-filter 0.4s; border-bottom: 1px solid transparent; }
+    .lnav.scrolled { background: rgb(var(--paper) / 0.72); backdrop-filter: blur(18px) saturate(1.4); border-color: var(--c-border); }
+    .lnav-bar { display: flex; align-items: center; gap: 24px; height: 76px; }
+    .logo { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; color: var(--c-text); }
+    .logo b { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .mark { width: 36px; height: 36px; border-radius: 11px; background: var(--grad); display: grid; place-items: center; font-weight: 800; box-shadow: var(--glow); color: #fff; }
+    .anchors { display: flex; gap: 4px; margin: 0 auto; }
+    .anchors button { background: none; border: 0; color: var(--c-text-2); font: inherit; font-weight: 500; padding: 8px 14px; border-radius: 999px; cursor: pointer; transition: color 0.3s, background 0.3s; }
+    .anchors button:hover { color: var(--c-strong); background: var(--c-surface-2); }
+    .auth-ctas { display: flex; gap: 8px; align-items: center; }
+    .join { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-top: 40px; padding: 40px; border-radius: 28px;
+      background: linear-gradient(120deg, rgb(139 123 255 / 0.16), rgb(34 211 238 / 0.08)); border: 1px solid rgb(139 123 255 / 0.3); }
+    .join h2 { margin: 0 0 6px; font-size: clamp(1.8rem, 3vw, 2.6rem); }
+    .join p { margin: 0; }
+    .lfoot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 36px 24px 48px; font-size: 0.86rem; color: var(--c-muted); }
+    .hero { position: relative; min-height: 100vh; padding-top: 76px; display: flex; align-items: center; overflow: hidden; }
+    .scene { position: absolute; inset: 0 0 0 34%; }
+    .fallback-art { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 18px; }
+    .fallback-art img { width: 26%; aspect-ratio: 1; object-fit: contain; border-radius: 24px; padding: 18px; }
+    .hero-inner { position: relative; z-index: 1; width: 100%; pointer-events: none; }
+    .copy { max-width: 600px; pointer-events: auto; }
+    .hero h1 { font-size: clamp(2.6rem, 6vw, 5.2rem); line-height: 0.98; margin: 18px 0 22px; letter-spacing: -0.045em; }
+    .lead { color: var(--c-text-2); font-size: 1.1rem; max-width: 500px; margin: 0 0 30px; }
+    .ctas { gap: 14px; }
+    .stats { display: flex; gap: 40px; margin-top: 42px; }
     .stats div { display: flex; flex-direction: column; }
-    .stats strong { font-size: 1.35rem; }
-    .stats span { color: var(--c-muted); font-size: 0.85rem; }
-    .hero-art { position: relative; height: 380px; }
-    .float { position: absolute; background: #fff; border-radius: 20px; box-shadow: 0 20px 45px rgb(30 27 75 / 0.14); padding: 14px; display: flex; flex-direction: column; color: var(--c-text); text-decoration: none !important; transition: transform 0.25s; }
-    .float:hover { transform: translateY(-4px) rotate(0deg) !important; }
-    .float img { width: 100%; aspect-ratio: 1; object-fit: contain; }
-    .float span { font-size: 0.8rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .float b { color: var(--c-primary); font-size: 0.9rem; }
-    .f0 { width: 230px; left: 8%; top: 20px; transform: rotate(-4deg); z-index: 2; }
-    .f1 { width: 180px; right: 4%; top: 0; transform: rotate(5deg); }
-    .f2 { width: 170px; right: 16%; bottom: 0; transform: rotate(-2deg); z-index: 3; }
-    .track { display: flex; align-items: center; gap: 16px; padding: 14px 18px; margin-bottom: 32px; color: var(--c-text); text-decoration: none !important; border-left: 4px solid var(--c-primary); }
-    .track:hover { box-shadow: var(--shadow); }
-    .track img { width: 56px; height: 56px; object-fit: contain; background: #fff; border-radius: 10px; border: 1px solid var(--c-border); }
+    .stats strong { font-family: var(--font-display); font-size: 2rem; font-weight: 600; }
+    .stats span { color: var(--c-muted); font-size: 0.82rem; }
+    .scroll-cue { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); background: none; border: 0; color: var(--c-muted); display: flex; flex-direction: column; align-items: center; gap: 8px; font: inherit; font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase; cursor: pointer; z-index: 1; }
+    .scroll-cue i { width: 1px; height: 46px; background: linear-gradient(var(--c-primary), transparent); position: relative; overflow: hidden; }
+    .scroll-cue i::after { content: ''; position: absolute; left: 0; top: -40%; width: 1px; height: 40%; background: #fff; animation: cue 1.8s var(--ease) infinite; }
+    @keyframes cue { to { top: 110%; } }
+
+    .track {
+      display: flex; align-items: center; gap: 18px; padding: 16px 20px; margin-bottom: 20px; color: var(--c-text) !important;
+      border-radius: 20px; border: 1px solid var(--c-border); background: linear-gradient(100deg, rgb(139 123 255 / 0.12), rgb(var(--ink) / 0.02) 60%);
+      transition: border-color 0.4s, transform 0.5s var(--ease);
+    }
+    .track:hover { border-color: rgb(139 123 255 / 0.5); transform: translateY(-3px); }
+    .track .thumb { width: 64px; height: 64px; border-radius: 14px; padding: 6px; flex-shrink: 0; }
+    .track .thumb img { width: 100%; height: 100%; object-fit: contain; }
     .track .grow { flex: 1; min-width: 0; }
-    .go { color: var(--c-primary); font-weight: 600; white-space: nowrap; }
-    .section { margin-top: 44px; }
-    .deals-head { display: flex; align-items: end; justify-content: space-between; margin-bottom: 16px; }
-    .deals-head h2 { margin-bottom: 2px; }
-    .deals-head p { margin: 0; }
-    .cats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
-    .cat { background: #fff; border: 1px solid var(--c-border); border-radius: var(--radius); padding: 16px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; color: var(--c-text); text-decoration: none !important; transition: box-shadow 0.2s, transform 0.2s; }
-    .cat:hover { box-shadow: var(--shadow); transform: translateY(-2px); }
-    .cat img { width: 100%; aspect-ratio: 1; object-fit: contain; margin-bottom: 8px; transition: transform 0.3s; }
-    .cat:hover img { transform: scale(1.05); }
-    .perks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 44px; }
-    .perk { background: #fff; border: 1px solid var(--c-border); border-radius: var(--radius); padding: 18px; display: flex; gap: 14px; align-items: center; }
-    .perk div { display: flex; flex-direction: column; }
-    .ico { font-size: 1.6rem; width: 48px; height: 48px; border-radius: 12px; background: var(--c-primary-50); display: grid; place-items: center; }
-    @media (max-width: 960px) {
-      .hero-inner { grid-template-columns: 1fr; }
-      .hero-art { display: none; }
-      .hero h1 { font-size: 2rem; }
+    .bar { height: 4px; border-radius: 4px; background: rgb(var(--ink) / 0.08); margin: 8px 0 4px; max-width: 420px; overflow: hidden; }
+    .bar i { display: block; height: 100%; background: var(--grad); border-radius: 4px; animation: grow-bar 1.6s 0.4s both var(--ease); }
+    @keyframes grow-bar { from { width: 0 !important; } }
+    .status-text { color: var(--t-violet); }
+    .go { color: var(--t-violet); font-weight: 600; white-space: nowrap; }
+    .go b { display: inline-block; transition: transform 0.4s var(--ease); }
+    .track:hover .go b { transform: translateX(6px); }
+
+    .section { margin-top: 84px; }
+    .head { display: flex; align-items: end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 26px; }
+    .head h2 { font-size: clamp(1.8rem, 3.2vw, 2.6rem); margin: 10px 0 0; }
+    .more { color: var(--t-violet); font-weight: 500; }
+
+    .cats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; }
+    .cat {
+      position: relative; border-radius: 22px; padding: 10px; color: var(--c-text) !important; border: 1px solid var(--c-border);
+      background: linear-gradient(180deg, rgb(var(--ink) / 0.05), rgb(var(--ink) / 0.015)); transition: border-color 0.4s, box-shadow 0.5s var(--ease);
+    }
+    .cat:hover { border-color: rgb(139 123 255 / 0.5); box-shadow: 0 30px 60px -28px rgb(139 123 255 / 0.6); }
+    .pic { border-radius: 16px; aspect-ratio: 1; overflow: hidden; }
+    .pic img { width: 100%; height: 100%; object-fit: contain; padding: 16px; transition: transform 0.9s var(--ease); }
+    .cat:hover .pic img { transform: scale(1.1) rotate(-3deg); }
+    .cat-meta { display: flex; flex-direction: column; padding: 12px 6px 4px; }
+    .cat-meta span { color: var(--c-muted); font-size: 0.82rem; }
+    .arrow { position: absolute; right: 18px; bottom: 20px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--c-surface-2); transition: background 0.4s, transform 0.4s var(--ease); }
+    .cat:hover .arrow { background: var(--grad); transform: rotate(-45deg); }
+
+    .flow { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; counter-reset: none; }
+    .flow li { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 22px; border-radius: 20px; border: 1px solid var(--c-border); background: var(--c-surface); }
+    .flow .n { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background: var(--grad); margin-bottom: 8px; }
+    .flow .muted { font-size: 0.88rem; }
+    @media (max-width: 900px) { .flow { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 560px) { .flow { grid-template-columns: 1fr; } }
+    .cd { display: flex; flex-direction: column; align-items: center; min-width: 56px; padding: 8px 6px; border-radius: 14px; background: var(--c-surface-2); border: 1px solid var(--c-border); }
+    .cd b { font-family: var(--font-display); font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+    .cd small { font-size: 0.64rem; color: var(--c-muted); text-transform: uppercase; letter-spacing: 0.1em; }
+
+    .bento { display: grid; grid-template-columns: 1.6fr 1fr 1fr; grid-template-rows: auto auto; gap: 18px; }
+    .tile {
+      position: relative; overflow: hidden; border-radius: 22px; padding: 26px; border: 1px solid var(--c-border);
+      background: linear-gradient(160deg, rgb(var(--ink) / 0.05), rgb(var(--ink) / 0.015)); display: flex; flex-direction: column; gap: 6px;
+      transition: border-color 0.4s, transform 0.5s var(--ease);
+    }
+    .tile:hover { border-color: rgb(139 123 255 / 0.45); transform: translateY(-4px); }
+    .tile.big { grid-row: span 2; justify-content: flex-end; min-height: 320px; background: radial-gradient(circle at 80% 20%, rgb(139 123 255 / 0.3), transparent 50%), linear-gradient(160deg, rgb(var(--ink) / 0.06), rgb(var(--ink) / 0.015)); }
+    .tile.big h3 { font-size: clamp(1.8rem, 3vw, 2.6rem); margin: 10px 0; }
+    .tile.big p { max-width: 380px; margin: 0; }
+    .ico { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 1.5rem; background: var(--c-primary-50); margin-bottom: 10px; transition: transform 0.6s var(--ease); }
+    .tile:hover .ico { transform: rotate(-10deg) scale(1.1); }
+    .orbit { position: absolute; right: -40px; top: -40px; width: 260px; height: 260px; }
+    .orbit i { position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgb(196 188 255 / 0.25); animation: spin 18s linear infinite; }
+    .orbit i:nth-child(2) { inset: 40px; animation-duration: 12s; animation-direction: reverse; border-color: rgb(103 232 249 / 0.25); }
+    .orbit i:nth-child(3) { inset: 80px; animation-duration: 8s; }
+    .orbit i::after { content: ''; position: absolute; top: -4px; left: 50%; width: 8px; height: 8px; border-radius: 50%; background: var(--c-accent); box-shadow: 0 0 14px var(--c-accent); }
+
+    @media (max-width: 1000px) {
+      .anchors { display: none; }
+      .lnav-bar { gap: 10px; }
+      .auth-ctas .btn-ghost { display: none; }
+      .scene { inset: 0; opacity: 0.45; }
       .cats { grid-template-columns: repeat(3, 1fr); }
-      .perks { grid-template-columns: 1fr 1fr; }
+      .bento { grid-template-columns: 1fr 1fr; }
+      .tile.big { grid-column: span 2; grid-row: auto; }
       .go { display: none; }
     }
-    @media (max-width: 560px) {
+    @media (max-width: 600px) {
+      .hero { min-height: auto; padding: 60px 0 90px; }
       .cats { grid-template-columns: 1fr 1fr; }
-      .perks { grid-template-columns: 1fr; }
-      .stats { gap: 20px; }
+      .stats { gap: 24px; }
+      .bento { grid-template-columns: 1fr; }
+      .tile.big { grid-column: auto; }
     }
   `,
 })
 export class HomePage {
   private catalog = inject(CatalogService);
-  private auth = inject(AuthService);
-
-  protected firstName = computed(() => this.auth.user()?.name.split(' ')[0] ?? 'there');
-  protected greeting = computed(() => {
-    const h = new Date().getHours();
-    return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  });
+  private router = inject(Router);
+  private toast = inject(ToastService);
+  protected motion = inject(MotionService);
+  protected headline = HEADLINE;
+  protected year = new Date().getFullYear();
 
   protected categories = toSignal(this.catalog.categories());
   private all = toSignal(this.catalog.products({ limit: 50, sort: 'rating' }));
   protected total = computed(() => this.all()?.total);
-  protected featured = computed(() => this.all()?.items.filter((p) => p.featured).slice(0, 8));
-  protected topRated = computed(() => this.all()?.items.filter((p) => !p.featured).slice(0, 4));
-  protected deals = computed(() =>
-    this.all()
-      ?.items.filter((p) => p.compareAtPrice && p.compareAtPrice > p.price && p.countInStock > 0)
-      .sort((a, b) => b.compareAtPrice! / b.price - a.compareAtPrice! / a.price)
-      .slice(0, 4)
-  );
-  protected heroItems = computed(() => {
+  private featured = computed(() => this.all()?.items.filter((p) => p.featured).slice(0, 8));
+  protected sceneProducts = computed(() => {
     const items = this.featured();
     if (!items?.length) return null;
     const by = (n: string) => items.find((p) => p.name.includes(n));
-    return [...new Set([by('MacBook'), by('iPhone'), by('AirPods'), ...items].filter((p) => !!p))].slice(0, 3);
+    const ordered = [...new Set([by('iPhone'), by('MacBook'), by('Zenbook'), by('iPad'), by('AirPods'), ...items].filter((p) => !!p))];
+    return ordered.map((p) => ({ name: p.name, price: p.price, image: p.images[0] }));
   });
 
-  protected lastOrder = toSignal(
-    inject(OrderService)
-      .mine()
-      .pipe(
-        map((orders) => orders.find((o) => o.status !== 'cancelled') ?? null),
-        catchError(() => of(null))
-      )
-  );
 
-  protected statusText(status: string) {
-    return STATUS_TEXT[status] ?? status;
+  // Visitors can look around; opening the store itself asks them to log in first.
+  protected openCategory(slug: string) {
+    this.toast.success(`Log in to browse ${slug}`);
+    this.router.navigate(['/login'], { queryParams: { returnUrl: `/shop?category=${slug}` } });
   }
 }

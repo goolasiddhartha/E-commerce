@@ -6,17 +6,21 @@ import { CatalogService } from '../core/catalog.service';
 import { ProductQuery } from '../core/models';
 import { ProductCard } from '../shared/product-card';
 import { Pager } from '../shared/pager';
+import { ForYou } from '../shared/for-you';
+import { AuthService } from '../core/auth.service';
 
 @Component({
   selector: 'app-shop',
-  imports: [FormsModule, ProductCard, Pager],
+  imports: [FormsModule, ProductCard, Pager, ForYou],
   template: `
     <div class="container page">
-      <div class="page-head">
+      @if (showForYou()) { <app-for-you /> }
+      <div class="page-head shop-head">
         <div>
-          <h1>{{ heading() }}</h1>
+          <span class="eyebrow">ShopCloud store</span>
+          @for (h of [heading()]; track h) { <h1 class="title">{{ h }}</h1> }
           @if (products.value(); as r) {
-            <span class="muted">{{ r.total }} {{ r.total === 1 ? 'product' : 'products' }}</span>
+            <span class="muted count">{{ r.total }} {{ r.total === 1 ? 'product' : 'products' }}</span>
           }
         </div>
         <label class="row">
@@ -32,7 +36,7 @@ import { Pager } from '../shared/pager';
       </div>
 
       <div class="layout">
-        <aside class="filters card">
+        <aside class="filters card" data-reveal>
           <h3>Categories</h3>
           <button class="cat" [class.active]="!category()" (click)="update({ category: null })">All products</button>
           @for (c of categories(); track c._id) {
@@ -69,12 +73,12 @@ import { Pager } from '../shared/pager';
             <div class="alert">Showing results for “<strong>{{ q() }}</strong>”</div>
           }
           @if (products.isLoading() && !products.value()) {
-            <div class="spinner"></div>
+            <div class="grid-products">@for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="skeleton" style="height: 380px"></div> }</div>
           } @else if (products.error()) {
             <div class="alert error">Could not load products. Is the API running?</div>
           } @else if (products.value(); as r) {
             @if (r.items.length) {
-              <div class="grid-products" [class.dim]="products.isLoading()">
+              <div class="grid-products" [class.dim]="products.isLoading()" data-stagger>
                 @for (p of r.items; track p._id) {
                   <app-product-card [product]="p" />
                 }
@@ -93,16 +97,21 @@ import { Pager } from '../shared/pager';
     </div>
   `,
   styles: `
-    .layout { display: grid; grid-template-columns: 250px 1fr; gap: 24px; align-items: start; }
-    .filters { position: sticky; top: 86px; }
-    .filters h3 { font-size: 0.95rem; margin-bottom: 8px; }
-    .cat { display: flex; justify-content: space-between; width: 100%; text-align: left; background: none; border: 0; padding: 7px 10px; border-radius: 6px; cursor: pointer; font: inherit; color: var(--c-text); }
-    .cat:hover { background: #f3f4f6; }
-    .cat.active { background: var(--c-primary-50); color: var(--c-primary); font-weight: 600; }
+    .shop-head { margin-bottom: 30px; }
+    .title { font-size: clamp(2.2rem, 4.4vw, 3.6rem); margin: 10px 0 4px; animation: title-in 0.9s var(--ease) both; }
+    @keyframes title-in { from { opacity: 0; transform: translateY(20px); filter: blur(8px); } }
+    .count { font-size: 0.95rem; }
+    .layout { display: grid; grid-template-columns: 260px 1fr; gap: 28px; align-items: start; }
+    .filters { position: sticky; top: 130px; padding: 20px; }
+    .filters h3 { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--c-muted); margin-bottom: 10px; font-family: var(--font); }
+    .cat { position: relative; display: flex; justify-content: space-between; width: 100%; text-align: left; background: none; border: 0; padding: 9px 12px; border-radius: 12px; cursor: pointer; font: inherit; color: var(--c-text-2); transition: background 0.3s, color 0.3s, padding 0.4s var(--ease); }
+    .cat:hover { background: var(--c-surface-2); color: var(--c-strong); padding-left: 16px; }
+    .cat.active { background: var(--c-primary-50); color: var(--c-strong); font-weight: 600; }
+    .cat.active::before { content: ''; position: absolute; left: 0; top: 25%; bottom: 25%; width: 3px; border-radius: 3px; background: var(--grad); }
     .price-row { display: flex; gap: 6px; align-items: center; }
-    .price-row .input { padding: 7px 8px; min-width: 0; }
-    .sort { width: auto; padding: 8px 10px; }
-    .dim { opacity: 0.6; transition: opacity 0.2s; }
+    .price-row .input { padding: 8px 10px; min-width: 0; }
+    .sort { width: auto; padding: 9px 14px; border-radius: 999px; }
+    .dim { opacity: 0.45; filter: blur(2px); transition: opacity 0.3s, filter 0.3s; }
     @media (max-width: 860px) {
       .layout { grid-template-columns: 1fr; }
       .filters { position: static; }
@@ -149,6 +158,10 @@ export class ShopPage {
     const slug = this.category();
     return this.categories().find((c) => c.slug === slug)?.name ?? (this.featured() === 'true' ? 'Featured' : 'All products');
   });
+
+  private auth = inject(AuthService);
+  // Personal panel for customers on the plain first page of the shop (not for admins previewing the store).
+  protected showForYou = computed(() => this.auth.role() === 'customer' && !this.hasFilters() && (Number(this.page()) || 1) === 1);
 
   protected hasFilters = computed(
     () => !!(this.q() || this.category() || this.minPrice() || this.maxPrice() || this.inStock() || this.featured())

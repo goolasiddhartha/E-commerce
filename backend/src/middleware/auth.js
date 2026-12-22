@@ -37,9 +37,16 @@ async function optionalAuth(req, res, next) {
   next();
 }
 
-function admin(req, _res, next) {
-  if (req.user?.role !== 'admin') throw ApiError.forbidden('Admin access required');
-  next();
+function requireRole(...roles) {
+  return (req, _res, next) => {
+    if (!roles.includes(req.user?.role)) {
+      throw ApiError.forbidden(roles.length === 1 && roles[0] === 'admin' ? 'Admin access required' : 'You do not have access to this area');
+    }
+    next();
+  };
 }
 
-module.exports = { protect, optionalAuth, admin, signToken };
+const admin = requireRole('admin');
+const delivery = requireRole('delivery');
+
+module.exports = { protect, optionalAuth, admin, delivery, requireRole, signToken };

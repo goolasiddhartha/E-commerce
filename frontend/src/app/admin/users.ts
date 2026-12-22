@@ -6,13 +6,13 @@ import { firstValueFrom } from 'rxjs';
 import { AdminService } from '../core/order.service';
 import { AuthService } from '../core/auth.service';
 import { ToastService } from '../core/toast.service';
-import { User } from '../core/models';
+import { Role, User } from '../core/models';
 
 @Component({
   selector: 'app-admin-users',
   imports: [DatePipe, FormsModule],
   template: `
-    <div class="page-head"><h1>Users</h1></div>
+    <div class="page-head"><div><h1>Customers &amp; staff</h1><span class="muted">One account system for shoppers, store admins and delivery partners. The role decides which app they get after login.</span></div></div>
     <form class="row mb" (ngSubmit)="applied.set(q().trim())">
       <input class="input grow" type="search" name="q" [(ngModel)]="q" placeholder="Search by name or email" />
       <button class="btn btn-outline" type="submit">Search</button>
@@ -27,13 +27,15 @@ import { User } from '../core/models';
               <tr>
                 <td><strong>{{ u.name }}</strong> @if (u._id === me()?._id) { <span class="muted small">(you)</span> }</td>
                 <td>{{ u.email }}</td>
-                <td><span class="badge" [class.admin]="u.role === 'admin'">{{ u.role }}</span></td>
+                <td><span class="badge role" [class]="u.role">{{ roleLabel[u.role] }}</span>@if (u.zone) { <div class="muted small">{{ u.zone }}</div> }</td>
                 <td>{{ u.createdAt | date: 'mediumDate' }}</td>
                 <td class="right nowrap">
                   @if (u._id !== me()?._id) {
-                    <button class="btn btn-outline btn-sm" (click)="toggleRole(u)">
-                      {{ u.role === 'admin' ? 'Make customer' : 'Make admin' }}
-                    </button>
+                    <select class="input role-pick" [ngModel]="u.role" (ngModelChange)="setRole(u, $event)" [attr.aria-label]="'Role for ' + u.name">
+                      <option value="customer">Customer</option>
+                      <option value="admin">Admin</option>
+                      <option value="delivery">Delivery partner</option>
+                    </select>
                     <button class="btn btn-ghost btn-sm del" (click)="remove(u)">Delete</button>
                   }
                 </td>
@@ -48,7 +50,11 @@ import { User } from '../core/models';
       <div class="spinner"></div>
     }
   `,
-  styles: `.del { color: var(--c-danger); }`,
+  styles: `.del { color: var(--c-danger); }
+    .role-pick { width: auto; padding: 6px 10px; font-size: 0.84rem; display: inline-block; }
+    .badge.role.admin { background: var(--c-primary-50); color: var(--t-violet); }
+    .badge.role.delivery { background: rgb(34 211 238 / 0.14); color: var(--t-cyan); }
+  `,
 })
 export class AdminUsers {
   private admin = inject(AdminService);
@@ -59,15 +65,21 @@ export class AdminUsers {
   protected applied = signal('');
   protected users = rxResource({ params: () => this.applied(), stream: ({ params }) => this.admin.users(params) });
 
-  protected async toggleRole(u: User) {
-    const role = u.role === 'admin' ? 'customer' : 'admin';
-    if (!confirm(`Change ${u.name}'s role to ${role}?`)) return;
+  protected roleLabel: Record<Role, string> = { customer: 'Customer', admin: 'Admin', delivery: 'Delivery partner' };
+
+  protected async setRole(u: User, role: Role) {
+    if (role === u.role) return;
+    if (!confirm(`Make ${u.name} a ${this.roleLabel[role].toLowerCase()}? They will see that app the next time they log in.`)) {
+      this.users.reload();
+      return;
+    }
     try {
       await firstValueFrom(this.admin.setRole(u._id, role));
-      this.toast.success(`${u.name} is now ${role === 'admin' ? 'an admin' : 'a customer'}`);
+      this.toast.success(`${u.name} is now a ${this.roleLabel[role].toLowerCase()}`);
       this.users.reload();
     } catch (e) {
       this.toast.error(e);
+      this.users.reload();
     }
   }
 

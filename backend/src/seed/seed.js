@@ -12,6 +12,10 @@ const { UPLOAD_DIR } = require('../middleware/upload');
 const data = require('./data');
 const catalog = require('./catalog.json');
 
+// Fixed ids for seeded users, so a login token issued before a reseed still
+// points at the same account afterwards (no surprise "session expired").
+const seedUserId = (n) => `5eed0000000000000000${String(n).padStart(4, '0')}`;
+
 const SRC_IMG_DIR = path.join(__dirname, 'images');
 const SEED_IMG_DIR = path.join(UPLOAD_DIR, 'seed');
 // Cache-busts images served with long max-age when the seed is re-run.
@@ -88,6 +92,7 @@ async function seed() {
   const customerPassword = process.env.SEED_CUSTOMER_PASSWORD || 'Customer@123';
 
   const adminUser = await User.create({
+    _id: seedUserId(0),
     name: 'Store Admin',
     email: process.env.SEED_ADMIN_EMAIL || 'admin@shopcloud.test',
     password: process.env.SEED_ADMIN_PASSWORD || 'Admin@123',
@@ -95,6 +100,7 @@ async function seed() {
     createdAt: new Date(now - 200 * DAY),
   });
   const jane = await User.create({
+    _id: seedUserId(1),
     name: 'Jane Customer',
     email: process.env.SEED_CUSTOMER_EMAIL || 'jane@shopcloud.test',
     password: customerPassword,
@@ -113,6 +119,7 @@ async function seed() {
   for (const [i, [name, city, postalCode, street]] of data.customers.entries()) {
     customers.push(
       await User.create({
+        _id: seedUserId(i + 2),
         name,
         email: emailFor(name),
         password: customerPassword,
@@ -129,6 +136,34 @@ async function seed() {
       })
     );
   }
+
+  // Delivery partners, each covering a zone of cities.
+  const deliveryPassword = process.env.SEED_DELIVERY_PASSWORD || 'Delivery@123';
+  const partnerSpecs = [
+    ['Ravi Kumar', process.env.SEED_DELIVERY_EMAIL || 'ravi@shopcloud.test', '+91 98860 44120', 'South India',
+      ['Bengaluru', 'Hyderabad', 'Chennai', 'Kochi', 'Coimbatore', 'Visakhapatnam', 'Thiruvananthapuram', 'Vijayawada']],
+    ['Arjun Mehta', 'arjun@shopcloud.test', '+91 99204 31877', 'West India',
+      ['Mumbai', 'Pune', 'Ahmedabad', 'Surat', 'Vadodara', 'Indore']],
+    ['Sandeep Yadav', 'sandeep@shopcloud.test', '+91 98110 52963', 'North & East India',
+      ['New Delhi', 'Noida', 'Gurugram', 'Jaipur', 'Lucknow', 'Chandigarh', 'Kolkata']],
+  ];
+  const partners = [];
+  for (const [k, [name, email, phone, zone, serviceCities]] of partnerSpecs.entries()) {
+    partners.push(
+      await User.create({
+        _id: seedUserId(90 + k),
+        name,
+        email,
+        password: deliveryPassword,
+        role: 'delivery',
+        phone,
+        zone,
+        serviceCities,
+        createdAt: new Date(now - (150 - k * 20) * DAY),
+      })
+    );
+  }
+  const partnerFor = (city) => partners.find((p) => p.serviceCities.includes(city)) || partners[0];
 
   const categoryByName = {};
   for (const c of data.categories) {
@@ -166,6 +201,10 @@ async function seed() {
     p.recalcRating();
     products.push(await p.save());
   }
+
+  // Jane has saved a few things she is thinking about buying.
+  const wish = ['Apple MacBook Pro 14 Inch Space Grey', 'Apple AirPods Max Silver', 'iPad Mini 2021 Starlight', 'Apple Watch Series 4 Gold'];
+  await User.updateOne({ _id: jane._id }, { wishlist: wish.map((n) => products.find((p) => p.name === n)?._id).filter(Boolean) });
 
   // Cheaper items sell more often than flagship laptops and phones.
   const weighted = products.flatMap((p) => Array(p.price < 12000 ? 6 : p.price < 60000 ? 3 : 1).fill(p));
@@ -243,14 +282,26 @@ async function seed() {
     });
   }
 
+  // Everything that has shipped was carried by the partner for the customer's city.
+  for (const o of orders) {
+    if (!o.statusHistory.some((h) => h.status === 'shipped')) continue;
+    const partner = partnerFor(o.shippingAddress.city);
+    o.deliveryPartner = partner._id;
+    for (const h of o.statusHistory) {
+      if (h.status === 'shipped') h.note = `Shipped · handed to ${partner.name} for delivery`;
+      if (h.status === 'delivered') h.note = `Delivered by ${partner.name}${o.paymentMethod === 'cod' ? ' · cash collected' : ''}`;
+    }
+  }
+
   await Order.insertMany(orders.sort((a, b) => a.createdAt - b.createdAt), { timestamps: false });
 
   console.log(
-    `Seeded ${data.categories.length} categories, ${products.length} products, ${customers.length + 1} users, ${orders.length} orders.`
+    `Seeded ${data.categories.length} categories, ${products.length} products, ${customers.length + 1 + partners.length} users, ${orders.length} orders.`
   );
   console.log(`Admin login:    ${adminUser.email}`);
   console.log(`Customer login: ${jane.email}`);
-  console.log('Passwords are SEED_ADMIN_PASSWORD / SEED_CUSTOMER_PASSWORD in backend/.env');
+  console.log(`Delivery login: ${partners[0].email}`);
+  console.log('Passwords are SEED_ADMIN_PASSWORD / SEED_CUSTOMER_PASSWORD / SEED_DELIVERY_PASSWORD in backend/.env');
   await disconnectDB();
 }
 

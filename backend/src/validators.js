@@ -74,7 +74,14 @@ const orderStatus = z.object({
   note: z.string().trim().max(300).optional(),
 });
 
-const userRole = z.object({ role: z.enum(['customer', 'admin']) });
+const userRole = z.object({ role: z.enum(['customer', 'admin', 'delivery']) });
+
+const orderStatusWithPartner = orderStatus.extend({ deliveryPartner: objectId.optional() });
+
+const deliver = z.object({ cashCollected: z.boolean().optional() });
+
+const DELIVERY_FAIL_REASONS = ['Customer not available', 'Address not found', 'Customer asked to reschedule', 'Customer refused the order'];
+const deliveryAttempt = z.object({ reason: z.enum(DELIVERY_FAIL_REASONS) });
 
 module.exports = {
   register,
@@ -88,6 +95,9 @@ module.exports = {
   cartUpdate,
   cartMerge,
   createOrder,
-  orderStatus,
+  orderStatus: orderStatusWithPartner,
   userRole,
+  deliver,
+  deliveryAttempt,
+  DELIVERY_FAIL_REASONS,
 };

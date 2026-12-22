@@ -219,3 +219,117 @@ describe('admin', () => {
     assert.equal(res.status, 409);
   });
 });
+
+describe('delivery partners', () => {
+  let ravi;
+  let raviToken;
+  let otherToken;
+  let orderId;
+
+  before(async () => {
+    ravi = await User.create({ name: 'Ravi', email: 'ravi@test.local', password: 'secret123', role: 'delivery', serviceCities: ['Testville'] });
+    await User.create({ name: 'Other', email: 'other-rider@test.local', password: 'secret123', role: 'delivery', serviceCities: ['Elsewhere'] });
+    raviToken = (await request(app).post('/api/auth/login').send({ email: 'ravi@test.local', password: 'secret123' })).body.token;
+    otherToken = (await request(app).post('/api/auth/login').send({ email: 'other-rider@test.local', password: 'secret123' })).body.token;
+    const stocked = await Product.create({ name: 'Rider Test Case', description: 'A case', brand: 'Acme', category: category._id, price: 1000, countInStock: 5 });
+    await request(app).post('/api/cart/items').set(bearer(userToken)).send({ productId: String(stocked._id), qty: 1 });
+    const order = await request(app).post('/api/orders').set(bearer(userToken)).send({ shippingAddress: address, paymentMethod: 'cod' });
+    assert.equal(order.status, 201);
+    orderId = order.body._id;
+  });
+
+  it('keeps customers and admins out of the delivery app', async () => {
+    assert.equal((await request(app).get('/api/delivery/orders').set(bearer(userToken))).status, 403);
+    assert.equal((await request(app).get('/api/delivery/orders').set(bearer(adminToken))).status, 403);
+  });
+
+  it('assigns a shipped order to the partner covering the customer city', async () => {
+    const res = await request(app).put(`/api/orders/${orderId}/status`).set(bearer(adminToken)).send({ status: 'shipped' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.deliveryPartner.name, 'Ravi');
+    assert.match(res.body.statusHistory.at(-1).note, /handed to Ravi/);
+  });
+
+  it('shows the partner their run sheet with cash to collect', async () => {
+    const res = await request(app).get('/api/delivery/orders').set(bearer(raviToken));
+    assert.equal(res.status, 200);
+    assert.equal(res.body.items.length, 1);
+    assert.equal(res.body.summary.toDeliver, 1);
+    assert.equal(res.body.summary.codToCollect, res.body.items[0].totalPrice);
+    const other = await request(app).get('/api/delivery/orders').set(bearer(otherToken));
+    assert.equal(other.body.items.length, 0);
+  });
+
+  it('only lets the assigned partner act on a delivery', async () => {
+    const res = await request(app).post(`/api/delivery/orders/${orderId}/deliver`).set(bearer(otherToken)).send({ cashCollected: true });
+    assert.equal(res.status, 404);
+  });
+
+  it('records a failed attempt without closing the order', async () => {
+    const res = await request(app).post(`/api/delivery/orders/${orderId}/attempt`).set(bearer(raviToken)).send({ reason: 'Customer not available' });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.status, 'shipped');
+    assert.equal(res.body.deliveryAttempts.length, 1);
+    const bad = await request(app).post(`/api/delivery/orders/${orderId}/attempt`).set(bearer(raviToken)).send({ reason: 'Felt like it' });
+    assert.equal(bad.status, 400);
+  });
+
+  it('requires cash confirmation for cash on delivery, then marks it delivered and paid', async () => {
+    const missing = await request(app).post(`/api/delivery/orders/${orderId}/deliver`).set(bearer(raviToken)).send({});
+    assert.equal(missing.status, 400);
+    const res = await request(app).post(`/api/delivery/orders/${orderId}/deliver`).set(bearer(raviToken)).send({ cashCollected: true });
+    assert.equal(res.status, 200);
+    assert.equal(res.body.status, 'delivered');
+    assert.equal(res.body.isPaid, true);
+    const again = await request(app).post(`/api/delivery/orders/${orderId}/deliver`).set(bearer(raviToken)).send({ cashCollected: true });
+    assert.equal(again.status, 400);
+  });
+
+  it('lets the customer see who delivered and the admin see the fleet', async () => {
+    const mine = await request(app).get(`/api/orders/${orderId}`).set(bearer(userToken));
+    assert.equal(mine.body.deliveryPartner.name, 'Ravi');
+    const fleet = await request(app).get('/api/admin/delivery-partners').set(bearer(adminToken));
+    assert.equal(fleet.status, 200);
+    const row = fleet.body.find((p) => p.name === 'Ravi');
+    assert.equal(row.deliveredToday, 1);
+    assert.equal(row.active, 0);
+    assert.equal(String(ravi._id), String(row._id));
+  });
+});
+
+describe('wishlist', () => {
+  let saved;
+
+  before(async () => {
+    saved = await Product.create({ name: 'Wishlist Tablet', description: 'A tablet', brand: 'Acme', category: category._id, price: 2000, countInStock: 2 });
+  });
+
+  it('needs a login', async () => {
+    assert.equal((await request(app).get('/api/wishlist')).status, 401);
+  });
+
+  it('saves a product once and lists it', async () => {
+    const first = await request(app).post(`/api/wishlist/${saved._id}`).set(bearer(userToken));
+    assert.equal(first.status, 201);
+    const again = await request(app).post(`/api/wishlist/${saved._id}`).set(bearer(userToken));
+    assert.deepEqual(again.body.ids.filter((id) => id === String(saved._id)).length, 1);
+    const list = await request(app).get('/api/wishlist').set(bearer(userToken));
+    assert.equal(list.status, 200);
+    assert.equal(list.body.items[0].name, 'Wishlist Tablet');
+  });
+
+  it('rejects unknown products and hides ones taken off sale', async () => {
+    assert.equal((await request(app).post('/api/wishlist/507f1f77bcf86cd799439011').set(bearer(userToken))).status, 404);
+    assert.equal((await request(app).post('/api/wishlist/not-an-id').set(bearer(userToken))).status, 404);
+    await Product.updateOne({ _id: saved._id }, { isActive: false });
+    const list = await request(app).get('/api/wishlist').set(bearer(userToken));
+    assert.equal(list.body.items.length, 0);
+    await Product.updateOne({ _id: saved._id }, { isActive: true });
+  });
+
+  it('removes a saved product', async () => {
+    const res = await request(app).delete(`/api/wishlist/${saved._id}`).set(bearer(userToken));
+    assert.equal(res.status, 200);
+    assert.equal(res.body.ids.includes(String(saved._id)), false);
+  });
+});

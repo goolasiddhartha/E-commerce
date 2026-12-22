@@ -13,13 +13,21 @@ const addressSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const ROLES = ['customer', 'admin', 'delivery'];
+
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true, maxlength: 80 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true, minlength: 6, select: false },
-    role: { type: String, enum: ['customer', 'admin'], default: 'customer' },
+    role: { type: String, enum: ROLES, default: 'customer' },
+    phone: { type: String, trim: true },
     shippingAddress: addressSchema,
+    // Products the customer saved for later.
+    wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Product' }],
+    // Delivery partners only: the zone they cover and the cities in it.
+    zone: { type: String, trim: true },
+    serviceCities: { type: [String], default: undefined },
   },
   { timestamps: true }
 );
@@ -41,3 +49,4 @@ userSchema.methods.toJSON = function toJSON() {
 };
 
 module.exports = mongoose.model('User', userSchema);
+module.exports.ROLES = ROLES;

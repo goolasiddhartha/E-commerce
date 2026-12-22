@@ -14,8 +14,8 @@ import { Component, computed, input } from '@angular/core';
   `,
   styles: `
     .stars { display: inline-flex; align-items: center; gap: 1px; font-size: 0.95rem; }
-    .star { color: #d1d5db; }
-    .star.on { color: #f59e0b; }
+    .star { color: var(--c-star-off); }
+    .star.on { color: var(--t-amber); text-shadow: 0 0 8px rgb(251 191 36 / 0.45); }
     .count { color: var(--c-muted); font-size: 0.8rem; margin-left: 6px; }
   `,
 })

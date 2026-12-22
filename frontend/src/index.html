@@ -7,6 +7,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="ShopCloud — a cloud-based e-commerce store">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <meta name="theme-color" content="#07070d">
+  <!-- Apply the saved light/dark theme before the app starts, so the page never flashes the wrong one. -->
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('shopcloud.theme');
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>

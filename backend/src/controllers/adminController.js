@@ -81,4 +81,23 @@ async function deleteUser(req, res) {
   res.status(204).end();
 }
 
-module.exports = { getStats, listUsers, updateUserRole, deleteUser };
+// Delivery partners with their current load, for the admin's "Ship" picker and fleet card.
+async function listPartners(_req, res) {
+  const partners = await User.find({ role: 'delivery' }).sort({ name: 1 }).lean();
+  const since = new Date();
+  since.setHours(0, 0, 0, 0);
+  const rows = await Promise.all(
+    partners.map(async (p) => ({
+      _id: p._id,
+      name: p.name,
+      phone: p.phone,
+      zone: p.zone,
+      serviceCities: p.serviceCities || [],
+      active: await Order.countDocuments({ deliveryPartner: p._id, status: 'shipped' }),
+      deliveredToday: await Order.countDocuments({ deliveryPartner: p._id, status: 'delivered', deliveredAt: { $gte: since } }),
+    }))
+  );
+  res.json(rows);
+}
+
+module.exports = { getStats, listUsers, updateUserRole, deleteUser, listPartners };

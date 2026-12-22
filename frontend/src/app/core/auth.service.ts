@@ -19,6 +19,15 @@ export class AuthService {
   readonly token = this._token.asReadonly();
   readonly isLoggedIn = computed(() => !!this._token() && !!this._user());
   readonly isAdmin = computed(() => this._user()?.role === 'admin');
+  readonly isDelivery = computed(() => this._user()?.role === 'delivery');
+  readonly role = computed(() => this._user()?.role ?? null);
+
+  /** The screen each kind of user starts on after logging in. */
+  homeFor(user: User | null = this._user()): string {
+    if (user?.role === 'admin') return '/admin';
+    if (user?.role === 'delivery') return '/delivery';
+    return '/shop';
+  }
 
   register(name: string, email: string, password: string): Observable<AuthResponse> {
     return this.http.post<AuthResponse>('/api/auth/register', { name, email, password }).pipe(tap((r) => this.setSession(r)));
@@ -52,7 +61,7 @@ export class AuthService {
     localStorage.removeItem(USER_KEY);
     this._token.set(null);
     this._user.set(null);
-    if (redirect) this.router.navigateByUrl('/login');
+    if (redirect) this.router.navigateByUrl('/');
   }
 
   private setSession({ user, token }: AuthResponse) {
