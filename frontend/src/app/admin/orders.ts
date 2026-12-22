@@ -32,7 +32,7 @@ import { Pager } from '../shared/pager';
                 <td class="nowrap"><a [routerLink]="['/orders', o._id]">#{{ o._id.slice(-8).toUpperCase() }}</a></td>
                 <td>{{ customerName(o) }}<div class="muted small">{{ customerEmail(o) }}</div></td>
                 <td class="nowrap">{{ o.createdAt | date: 'short' }}</td>
-                <td><strong>{{ o.totalPrice | currency }}</strong></td>
+                <td><strong>{{ o.totalPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</strong></td>
                 <td>
                   <span class="small">{{ o.paymentMethod === 'card' ? 'Card' : 'COD' }}</span>
                   @if (o.isPaid) { <span class="badge success">Paid</span> } @else { <span class="badge pending">Unpaid</span> }

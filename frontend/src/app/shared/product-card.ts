@@ -30,9 +30,9 @@ import { Stars } from './stars';
         <app-stars [rating]="p.rating" [count]="p.numReviews" />
         <div class="foot">
           <span class="price">
-            {{ p.price | currency }}
+            {{ p.price | currency: 'INR' : 'symbol' : '1.0-0' }}
             @if (p.compareAtPrice && p.compareAtPrice > p.price) {
-              <span class="price-old">{{ p.compareAtPrice | currency }}</span>
+              <span class="price-old">{{ p.compareAtPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
             }
           </span>
           <button class="btn btn-sm" (click)="add()" [disabled]="p.countInStock === 0 || busy()" aria-label="Add to cart">

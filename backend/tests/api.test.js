@@ -36,7 +36,7 @@ before(async () => {
   adminToken = (await request(app).post('/api/auth/login').send({ email: 'admin@test.local', password: 'secret123' })).body.token;
   category = await Category.create({ name: 'Gadgets' });
   product = await Product.create({
-    name: 'Test Phone', description: 'A phone', brand: 'Acme', category: category._id, price: 50, countInStock: 3,
+    name: 'Test Phone', description: 'A phone', brand: 'Acme', category: category._id, price: 500, countInStock: 3,
   });
 });
 
@@ -137,7 +137,7 @@ describe('cart and orders', () => {
     const res = await request(app).post('/api/cart/items').set(bearer(userToken)).send({ productId: String(product._id), qty: 10 });
     assert.equal(res.status, 200);
     assert.equal(res.body.items[0].qty, 3);
-    assert.equal(res.body.itemsPrice, 150);
+    assert.equal(res.body.itemsPrice, 1500);
     assert.equal(res.body.shippingPrice, 0);
   });
 
@@ -151,7 +151,7 @@ describe('cart and orders', () => {
     const res = await request(app).post('/api/orders').set(bearer(userToken)).send({ shippingAddress: address, paymentMethod: 'card' });
     assert.equal(res.status, 201);
     assert.equal(res.body.status, 'pending');
-    assert.equal(res.body.totalPrice, 108);
+    assert.equal(res.body.totalPrice, 1180); // 2 x 500 + 18% GST, free shipping
     orderId = res.body._id;
 
     assert.equal((await Product.findById(product._id)).countInStock, 1);

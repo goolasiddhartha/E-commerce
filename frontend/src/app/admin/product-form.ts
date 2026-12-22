@@ -80,12 +80,12 @@ import { ToastService, errorMessage } from '../core/toast.service';
           <section class="card">
             <h3>Pricing & stock</h3>
             <div class="field">
-              <label for="price">Price ($)</label>
+              <label for="price">Price (₹)</label>
               <input id="price" class="input" type="number" min="0" step="0.01" formControlName="price" />
               @if (touchedInvalid('price')) { <span class="error">Enter a valid price</span> }
             </div>
             <div class="field">
-              <label for="compare">Compare-at price ($)</label>
+              <label for="compare">Compare-at price (₹)</label>
               <input id="compare" class="input" type="number" min="0" step="0.01" formControlName="compareAtPrice" />
               <span class="hint">Optional original price, shown struck through</span>
             </div>

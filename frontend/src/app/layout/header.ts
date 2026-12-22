@@ -59,7 +59,7 @@ import { CartService } from '../core/cart.service';
             <a [routerLink]="['/shop']" [queryParams]="{ category: c.slug }">{{ c.name }}</a>
           }
           <a [routerLink]="['/shop']" [queryParams]="{ featured: true }">Featured</a>
-          <span class="note">🚚 Free shipping on orders over $100</span>
+          <span class="note">🚚 Free shipping on orders over ₹999</span>
         </div>
       </div>
     </header>

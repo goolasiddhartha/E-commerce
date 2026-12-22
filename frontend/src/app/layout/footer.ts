@@ -26,7 +26,7 @@ import { RouterLink } from '@angular/router';
         </div>
         <div>
           <h4>Help</h4>
-          <span class="muted small">Free shipping on orders over $100</span>
+          <span class="muted small">Free shipping on orders over ₹999</span>
           <span class="muted small">Delivery in 2–4 business days</span>
           <span class="muted small">Cancel any order before it ships</span>
           <span class="muted small">support@shopcloud.test</span>

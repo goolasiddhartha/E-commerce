@@ -25,7 +25,7 @@ const STATUS_TEXT: Record<string, string> = {
         <div>
           <span class="eyebrow">{{ greeting() }}, {{ firstName() }} 👋</span>
           <h1>The latest tech,<br />at prices that make sense.</h1>
-          <p>Smartphones, laptops, tablets and audio from Apple, Samsung, Dell, Asus and more. Free shipping on orders over $100.</p>
+          <p>Smartphones, laptops, tablets and audio from Apple, Samsung, Dell, Asus and more. Free shipping on orders over ₹999.</p>
           <div class="row">
             <a routerLink="/shop" class="btn btn-lg">Shop all products</a>
             <a href="#deals" class="btn btn-lg btn-outline">Today's deals</a>
@@ -42,7 +42,7 @@ const STATUS_TEXT: Record<string, string> = {
               <a class="float f{{ i }}" [routerLink]="['/product', p.slug]" [title]="p.name">
                 <img [src]="p.images[0]" [alt]="p.name" />
                 <span>{{ p.name }}</span>
-                <b>{{ p.price | currency }}</b>
+                <b>{{ p.price | currency: 'INR' : 'symbol' : '1.0-0' }}</b>
               </a>
             }
           </div>
@@ -55,7 +55,7 @@ const STATUS_TEXT: Record<string, string> = {
         <a class="track card" [routerLink]="['/orders', o._id]">
           <img [src]="o.items[0].image" alt="" />
           <div class="grow">
-            <div class="muted small">Your latest order · {{ o.createdAt | date: 'MMM d, y' }} · {{ o.totalPrice | currency }}</div>
+            <div class="muted small">Your latest order · {{ o.createdAt | date: 'MMM d, y' }} · {{ o.totalPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</div>
             <strong>{{ o.items[0].name }}@if (o.items.length > 1) { <span class="muted"> + {{ o.items.length - 1 }} more</span> }</strong>
             <div class="small">{{ statusText(o.status) }}</div>
           </div>
@@ -104,7 +104,7 @@ const STATUS_TEXT: Record<string, string> = {
       </section>
 
       <section class="perks">
-        <div class="perk"><span class="ico">🚚</span><div><strong>Free shipping</strong><span class="muted">On orders over $100</span></div></div>
+        <div class="perk"><span class="ico">🚚</span><div><strong>Free shipping</strong><span class="muted">On orders over ₹999</span></div></div>
         <div class="perk"><span class="ico">🔒</span><div><strong>Secure checkout</strong><span class="muted">Card or cash on delivery</span></div></div>
         <div class="perk"><span class="ico">📦</span><div><strong>Order tracking</strong><span class="muted">Follow every step</span></div></div>
         <div class="perk"><span class="ico">↩️</span><div><strong>Easy cancellation</strong><span class="muted">Any time before shipping</span></div></div>

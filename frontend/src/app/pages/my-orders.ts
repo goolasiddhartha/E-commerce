@@ -26,7 +26,7 @@ import { OrderService } from '../core/order.service';
                   <td class="nowrap"><a [routerLink]="['/orders', o._id]">#{{ o._id.slice(-8).toUpperCase() }}</a></td>
                   <td class="nowrap">{{ o.createdAt | date: 'mediumDate' }}</td>
                   <td>{{ o.items.length }}</td>
-                  <td><strong>{{ o.totalPrice | currency }}</strong></td>
+                  <td><strong>{{ o.totalPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</strong></td>
                   <td>
                     @if (o.isPaid) { <span class="badge success">Paid</span> } @else { <span class="badge pending">Unpaid</span> }
                   </td>

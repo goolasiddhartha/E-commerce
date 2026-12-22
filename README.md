@@ -27,7 +27,7 @@ login page: every store page needs an account.
 - JWT authentication, bcrypt password hashing, role-based authorization
 - Request validation with Zod, Helmet security headers, rate-limited auth endpoints
 - Atomic stock reservation on checkout with rollback; stock restored on cancellation
-- Server-side price calculation (8% tax, free shipping over $100)
+- Prices in Indian rupees (₹), calculated on the server: 18% GST, free shipping over ₹999 (₹49 otherwise)
 - API integration tests (Node test runner + Supertest)
 
 ## Tech stack

@@ -55,8 +55,8 @@ const STEPS: OrderStatus[] = ['pending', 'processing', 'shipped', 'delivered'];
                 <div class="line">
                   @if (item.image) { <img [src]="item.image" alt="" /> }
                   <a class="grow" [routerLink]="['/product', item.product]">{{ item.name }}</a>
-                  <span class="muted">{{ item.qty }} × {{ item.price | currency }}</span>
-                  <strong>{{ item.qty * item.price | currency }}</strong>
+                  <span class="muted">{{ item.qty }} × {{ item.price | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+                  <strong>{{ item.qty * item.price | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
                 </div>
               }
             </section>
@@ -101,16 +101,16 @@ const STEPS: OrderStatus[] = ['pending', 'processing', 'shipped', 'delivered'];
 
           <aside class="card summary">
             <h3>Summary</h3>
-            <div class="summary-line"><span>Items</span><span>{{ o.itemsPrice | currency }}</span></div>
-            <div class="summary-line"><span>Shipping</span><span>{{ o.shippingPrice ? (o.shippingPrice | currency) : 'Free' }}</span></div>
-            <div class="summary-line"><span>Tax</span><span>{{ o.taxPrice | currency }}</span></div>
-            <div class="summary-line total"><span>Total</span><span>{{ o.totalPrice | currency }}</span></div>
+            <div class="summary-line"><span>Items</span><span>{{ o.itemsPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
+            <div class="summary-line"><span>Shipping</span><span>{{ o.shippingPrice ? (o.shippingPrice | currency: 'INR' : 'symbol' : '1.0-0') : 'Free' }}</span></div>
+            <div class="summary-line"><span>GST</span><span>{{ o.taxPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
+            <div class="summary-line total"><span>Total</span><span>{{ o.totalPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
 
             @if (canPay()) {
               <div class="pay-box">
                 <p class="small muted">Demo payment gateway — clicking below simulates a successful card payment. No real money is charged.</p>
                 <button class="btn btn-success btn-lg btn-block" (click)="pay()" [disabled]="busy()">
-                  {{ busy() ? 'Processing…' : 'Pay ' + (o.totalPrice | currency) }}
+                  {{ busy() ? 'Processing…' : 'Pay ' + (o.totalPrice | currency: 'INR' : 'symbol' : '1.0-0') }}
                 </button>
               </div>
             }

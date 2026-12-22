@@ -55,10 +55,10 @@ import { Stars } from '../shared/stars';
             <app-stars [rating]="p.rating" [count]="p.numReviews" />
 
             <div class="price-big">
-              {{ p.price | currency }}
+              {{ p.price | currency: 'INR' : 'symbol' : '1.0-0' }}
               @if (p.compareAtPrice && p.compareAtPrice > p.price) {
-                <span class="price-old">{{ p.compareAtPrice | currency }}</span>
-                <span class="badge danger">Save {{ p.compareAtPrice - p.price | currency }}</span>
+                <span class="price-old">{{ p.compareAtPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
+                <span class="badge danger">Save {{ p.compareAtPrice - p.price | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
               }
             </div>
 
@@ -85,7 +85,7 @@ import { Stars } from '../shared/stars';
             }
 
             <ul class="perks small muted">
-              <li>Free shipping on orders over $100</li>
+              <li>Free shipping on orders over ₹999</li>
               <li>Cancel any time before your order ships</li>
               <li>Category: {{ p.category.name }}</li>
             </ul>

@@ -126,7 +126,7 @@ async function run() {
 
     console.log('Checkout');
     await go('/cart');
-    await shot(S3, 'Shopping cart', 'Quantities can be changed or removed. Tax and shipping are calculated by the server (free shipping over $100).');
+    await shot(S3, 'Shopping cart', 'Quantities can be changed or removed. GST and shipping are calculated by the server (18% GST, free shipping over ₹999).');
     await go('/checkout');
     await shot(S3, 'Checkout', 'The saved shipping address is filled in. Jane chooses card payment and reviews the order total.');
     await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle0' }), page.locator('button::-p-text(Place order)').click()]);

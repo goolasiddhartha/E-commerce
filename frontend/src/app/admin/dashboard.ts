@@ -19,7 +19,7 @@ const STATUS_ORDER: OrderStatus[] = ['pending', 'processing', 'shipped', 'delive
       <div class="alert error">Could not load stats.</div>
     } @else if (stats.value(); as s) {
       <div class="kpis">
-        <div class="card kpi"><span class="muted small">Revenue (paid)</span><strong>{{ s.totals.revenue | currency }}</strong></div>
+        <div class="card kpi"><span class="muted small">Revenue (paid)</span><strong>{{ s.totals.revenue | currency: 'INR' : 'symbol' : '1.0-0' }}</strong></div>
         <div class="card kpi"><span class="muted small">Orders</span><strong>{{ s.totals.orders }}</strong></div>
         <div class="card kpi"><span class="muted small">Products</span><strong>{{ s.totals.products }}</strong></div>
         <div class="card kpi"><span class="muted small">Users</span><strong>{{ s.totals.users }}</strong></div>
@@ -29,11 +29,11 @@ const STATUS_ORDER: OrderStatus[] = ['pending', 'processing', 'shipped', 'delive
         <section class="card">
           <div class="row-between">
             <h3>Sales — last 14 days</h3>
-            <span class="muted small">{{ periodRevenue() | currency }} total</span>
+            <span class="muted small">{{ periodRevenue() | currency: 'INR' : 'symbol' : '1.0-0' }} total</span>
           </div>
           <div class="chart" role="img" [attr.aria-label]="'Daily revenue for the last 14 days'">
             @for (d of s.salesByDay; track d.date) {
-              <div class="bar-col" [title]="d.date + ': ' + (d.revenue | currency) + ' · ' + d.orders + ' orders'">
+              <div class="bar-col" [title]="d.date + ': ' + (d.revenue | currency: 'INR' : 'symbol' : '1.0-0') + ' · ' + d.orders + ' orders'">
                 <div class="bar" [style.height.%]="maxRevenue() ? (d.revenue / maxRevenue()) * 100 : 0"></div>
                 <span class="tick">{{ d.date.slice(8) }}</span>
               </div>
@@ -61,7 +61,7 @@ const STATUS_ORDER: OrderStatus[] = ['pending', 'processing', 'shipped', 'delive
               <span class="rank">{{ i + 1 }}</span>
               <span class="grow">{{ p.name }}</span>
               <span class="muted small">{{ p.sold }} sold</span>
-              <strong>{{ p.revenue | currency }}</strong>
+              <strong>{{ p.revenue | currency: 'INR' : 'symbol' : '1.0-0' }}</strong>
             </div>
           } @empty {
             <p class="muted">No sales yet.</p>
@@ -94,7 +94,7 @@ const STATUS_ORDER: OrderStatus[] = ['pending', 'processing', 'shipped', 'delive
                   <td><a [routerLink]="['/orders', o._id]">#{{ o._id.slice(-8).toUpperCase() }}</a></td>
                   <td>{{ customer(o) }}</td>
                   <td>{{ o.createdAt | date: 'short' }}</td>
-                  <td>{{ o.totalPrice | currency }}</td>
+                  <td>{{ o.totalPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</td>
                   <td><span class="badge" [class]="o.status">{{ o.status }}</span></td>
                 </tr>
               }

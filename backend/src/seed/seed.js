@@ -41,6 +41,10 @@ function imageUrl(file) {
   return `/uploads/seed/${file}?v=${SEED_VERSION}`;
 }
 
+// Catalog prices are in USD; convert to rupees and round to Indian retail-style prices (e.g. 93,499).
+const USD_TO_INR = 85;
+const toInr = (usd) => Math.max(99, Math.round((usd * USD_TO_INR) / 100) * 100 - 1);
+
 const emailFor = (name) => `${name.toLowerCase().replace(/[^a-z]+/g, '.')}@example.com`;
 
 // Status an order of a given age has reached, with a timeline that never runs past "now".
@@ -96,11 +100,11 @@ async function seed() {
     password: customerPassword,
     shippingAddress: {
       fullName: 'Jane Customer',
-      address: '221 Market Street',
-      city: 'San Francisco',
-      postalCode: '94105',
-      country: 'United States',
-      phone: '+1 415 555 0123',
+      address: '221, 100 Feet Road, Indiranagar',
+      city: 'Bengaluru',
+      postalCode: '560038',
+      country: 'India',
+      phone: '+91 98450 12345',
     },
     createdAt: new Date(now - 120 * DAY),
   });
@@ -117,8 +121,8 @@ async function seed() {
           address: street,
           city,
           postalCode,
-          country: 'United States',
-          phone: `+1 555 ${String(100 + i).padStart(3, '0')} ${String(4000 + i * 37).slice(-4)}`,
+          country: 'India',
+          phone: `+91 9${String(8000 + i * 73).slice(-4)} ${String(10000 + i * 3571).slice(-5)}`,
         },
         // Most joined before the order window; a few signed up recently.
         createdAt: new Date(now - (i < 20 ? int(50, 180) : int(1, 20)) * DAY - int(0, 23) * HOUR),
@@ -138,15 +142,16 @@ async function seed() {
   const lowStock = { 'Huawei Matebook X Pro': 3, 'Apple AirPods Max Silver': 4, 'Oppo K1': 2, 'Selfie Stick Monopod': 0 };
   const products = [];
   for (const [i, item] of catalog.entries()) {
+    const price = toInr(item.price);
     const compareAtPrice = item.discountPercentage >= 10
-      ? Math.round(item.price / (1 - item.discountPercentage / 100)) - 0.01
+      ? Math.round(price / (1 - item.discountPercentage / 100) / 100) * 100 - 1
       : null;
     const reviewers = [...customers].sort(() => rand() - 0.5).slice(0, int(1, 6));
     const p = new Product({
       name: item.name,
       brand: item.brand,
       description: item.description,
-      price: item.price,
+      price,
       compareAtPrice,
       countInStock: item.name in lowStock ? lowStock[item.name] : int(8, 60),
       featured: data.featured.includes(item.name),
@@ -163,7 +168,7 @@ async function seed() {
   }
 
   // Cheaper items sell more often than flagship laptops and phones.
-  const weighted = products.flatMap((p) => Array(p.price < 150 ? 6 : p.price < 700 ? 3 : 1).fill(p));
+  const weighted = products.flatMap((p) => Array(p.price < 12000 ? 6 : p.price < 60000 ? 3 : 1).fill(p));
 
   const orders = [];
   for (let i = 0; i < ORDER_COUNT; i += 1) {
@@ -178,7 +183,7 @@ async function seed() {
     while (chosen.size < lines) chosen.set(pick(weighted).id, null);
     const items = [...chosen.keys()].map((id) => {
       const p = products.find((x) => x.id === id);
-      return { product: p._id, name: p.name, image: p.images[0], price: p.price, qty: p.price < 50 && chance(0.4) ? 2 : 1 };
+      return { product: p._id, name: p.name, image: p.images[0], price: p.price, qty: p.price < 4000 && chance(0.4) ? 2 : 1 };
     });
 
     const { status, history } = lifecycle(createdAt, ageDays);

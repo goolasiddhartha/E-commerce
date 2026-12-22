@@ -25,7 +25,7 @@ import { ToastService } from '../core/toast.service';
                   </a>
                   <div class="grow">
                     <a [routerLink]="['/product', item.product.slug]" class="name">{{ item.product.name }}</a>
-                    <div class="muted small">{{ item.product.price | currency }} each</div>
+                    <div class="muted small">{{ item.product.price | currency: 'INR' : 'symbol' : '1.0-0' }} each</div>
                     @if (item.product.countInStock <= 5) {
                       <div class="small warn">Only {{ item.product.countInStock }} in stock</div>
                     }
@@ -35,7 +35,7 @@ import { ToastService } from '../core/toast.service';
                     <span>{{ item.qty }}</span>
                     <button (click)="setQty(item.product._id, item.qty + 1)" [disabled]="item.qty >= item.product.countInStock || cart.loading()" aria-label="Increase">+</button>
                   </div>
-                  <div class="line-total">{{ item.product.price * item.qty | currency }}</div>
+                  <div class="line-total">{{ item.product.price * item.qty | currency: 'INR' : 'symbol' : '1.0-0' }}</div>
                   <button class="btn btn-ghost btn-sm" (click)="remove(item.product._id)" [disabled]="cart.loading()" aria-label="Remove item">✕</button>
                 </div>
               }
@@ -47,17 +47,17 @@ import { ToastService } from '../core/toast.service';
 
             <aside class="card summary">
               <h3>Order summary</h3>
-              <div class="summary-line"><span>Items ({{ c.itemCount }})</span><span>{{ c.itemsPrice | currency }}</span></div>
+              <div class="summary-line"><span>Items ({{ c.itemCount }})</span><span>{{ c.itemsPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
               @if (auth.isLoggedIn()) {
-                <div class="summary-line"><span>Shipping</span><span>{{ c.shippingPrice ? (c.shippingPrice | currency) : 'Free' }}</span></div>
-                <div class="summary-line"><span>Tax (8%)</span><span>{{ c.taxPrice | currency }}</span></div>
-                <div class="summary-line total"><span>Total</span><span>{{ c.totalPrice | currency }}</span></div>
+                <div class="summary-line"><span>Shipping</span><span>{{ c.shippingPrice ? (c.shippingPrice | currency: 'INR' : 'symbol' : '1.0-0') : 'Free' }}</span></div>
+                <div class="summary-line"><span>GST (18%)</span><span>{{ c.taxPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
+                <div class="summary-line total"><span>Total</span><span>{{ c.totalPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
               } @else {
                 <div class="summary-line muted small"><span>Shipping & tax</span><span>Calculated at checkout</span></div>
-                <div class="summary-line total"><span>Subtotal</span><span>{{ c.itemsPrice | currency }}</span></div>
+                <div class="summary-line total"><span>Subtotal</span><span>{{ c.itemsPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
               }
-              @if (c.itemsPrice < 100) {
-                <p class="small muted">Add {{ 100 - c.itemsPrice | currency }} more for free shipping.</p>
+              @if (c.itemsPrice < 999) {
+                <p class="small muted">Add {{ 999 - c.itemsPrice | currency: 'INR' : 'symbol' : '1.0-0' }} more for free shipping.</p>
               }
               <button class="btn btn-lg btn-block mt" (click)="checkout()">
                 {{ auth.isLoggedIn() ? 'Proceed to checkout' : 'Log in to checkout' }}

@@ -85,13 +85,13 @@ import { Address, PaymentMethod } from '../core/models';
               <div class="mini">
                 @if (item.product.image) { <img [src]="item.product.image" alt="" /> }
                 <span class="grow small">{{ item.product.name }} × {{ item.qty }}</span>
-                <span class="small">{{ item.product.price * item.qty | currency }}</span>
+                <span class="small">{{ item.product.price * item.qty | currency: 'INR' : 'symbol' : '1.0-0' }}</span>
               </div>
             }
-            <div class="summary-line mt"><span>Items</span><span>{{ cart.cart().itemsPrice | currency }}</span></div>
-            <div class="summary-line"><span>Shipping</span><span>{{ cart.cart().shippingPrice ? (cart.cart().shippingPrice | currency) : 'Free' }}</span></div>
-            <div class="summary-line"><span>Tax (8%)</span><span>{{ cart.cart().taxPrice | currency }}</span></div>
-            <div class="summary-line total"><span>Total</span><span>{{ cart.cart().totalPrice | currency }}</span></div>
+            <div class="summary-line mt"><span>Items</span><span>{{ cart.cart().itemsPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
+            <div class="summary-line"><span>Shipping</span><span>{{ cart.cart().shippingPrice ? (cart.cart().shippingPrice | currency: 'INR' : 'symbol' : '1.0-0') : 'Free' }}</span></div>
+            <div class="summary-line"><span>GST (18%)</span><span>{{ cart.cart().taxPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
+            <div class="summary-line total"><span>Total</span><span>{{ cart.cart().totalPrice | currency: 'INR' : 'symbol' : '1.0-0' }}</span></div>
             @if (error()) { <div class="alert error mt">{{ error() }}</div> }
             <button class="btn btn-lg btn-block mt" type="submit" [disabled]="submitting() || cart.loading()">
               {{ submitting() ? 'Placing order…' : 'Place order' }}

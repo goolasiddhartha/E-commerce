@@ -45,7 +45,7 @@ function safeReturnUrl(url: string | undefined, fallback = '/') {
         }
       </div>
       <ul class="perks">
-        <li><b>Free shipping</b> on orders over $100</li>
+        <li><b>Free shipping</b> on orders over ₹999</li>
         <li><b>Secure checkout</b> with card or cash on delivery</li>
         <li><b>Live order tracking</b> from processing to delivered</li>
       </ul>

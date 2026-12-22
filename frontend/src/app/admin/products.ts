@@ -38,7 +38,7 @@ import { Pager } from '../shared/pager';
                   <div class="muted small">{{ p.brand }} @if (p.featured) { · <span class="badge shipped">Featured</span> }</div>
                 </td>
                 <td>{{ p.category.name }}</td>
-                <td>{{ p.price | currency }}</td>
+                <td>{{ p.price | currency: 'INR' : 'symbol' : '1.0-0' }}</td>
                 <td>
                   <span [class.low]="p.countInStock <= 5">{{ p.countInStock }}</span>
                 </td>
