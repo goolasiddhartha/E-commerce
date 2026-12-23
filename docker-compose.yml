@@ -1,0 +1,41 @@
+# Run the whole stack locally in containers:  docker compose up --build
+# Then seed it once:                          docker compose run --rm api node src/seed/seed.js
+# Open http://localhost:8080
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+
+  api:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      MONGO_URI: mongodb://mongo:27017/shopcloud
+      JWT_SECRET: local-docker-secret-change-me-0123456789
+      CLIENT_URL: http://localhost:8080
+      TRUST_PROXY: "1"
+      SEED_ADMIN_EMAIL: admin@shopcloud.test
+      SEED_ADMIN_PASSWORD: Admin@123
+      SEED_CUSTOMER_EMAIL: jane@shopcloud.test
+      SEED_CUSTOMER_PASSWORD: Customer@123
+      SEED_DELIVERY_EMAIL: ravi@shopcloud.test
+      SEED_DELIVERY_PASSWORD: Delivery@123
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      - mongo
+
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  mongo-data:
+  uploads:

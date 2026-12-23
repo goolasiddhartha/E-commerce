@@ -83,14 +83,18 @@ ecommerce-devops/
 │   │   └── server.js      entry point
 │   ├── tests/             API integration tests
 │   └── uploads/           uploaded images (git-ignored)
-└── frontend/
-    └── src/app/
-        ├── core/          models, services, interceptor, guards
-        ├── layout/        header, footer
-        ├── shared/        product card, stars, pager, toasts
-        ├── pages/         storefront pages
-        ├── admin/         admin console (own shell, separate from the store)
-        └── delivery/      delivery partner app
+├── frontend/            (Dockerfile + nginx.conf: Angular served by Nginx, proxying /api)
+│   └── src/app/
+│       ├── core/          models, services, interceptor, guards
+│       ├── layout/        header, footer
+│       ├── shared/        product card, stars, pager, toasts
+│       ├── pages/         storefront pages
+│       ├── admin/         admin console (own shell, separate from the store)
+│       └── delivery/      delivery partner app
+├── deploy/              production docker-compose and the server deploy script
+├── infra/terraform/     AWS infrastructure (VPC, EC2, ECR, SSM, IAM, CloudWatch)
+├── .github/workflows/   CI (tests, builds) and CD (ECR + deploy to EC2)
+└── docker-compose.yml   whole stack locally in containers
 ```
 
 ## Getting started
@@ -147,12 +151,21 @@ npm test        # uses a separate database: shopcloud_test
 | POST | `/api/delivery/orders/:id/deliver`, `/api/delivery/orders/:id/attempt` | Delivery partner (own parcels) |
 | GET | `/api/health` | Public (for load balancer health checks) |
 
-## Roadmap (DevOps phase)
+## Docker and AWS deployment
 
-- Dockerfiles for backend and frontend + `docker-compose.yml`
-- Terraform for AWS (VPC, EC2, ECR, S3 + CloudFront, IAM)
-- GitHub Actions CI/CD: lint, test, image scan, push to ECR, deploy
-- Move uploads to S3, MongoDB to Atlas, monitoring with CloudWatch
+Run everything in containers locally (MongoDB included), then open http://localhost:8080:
+
+```bash
+docker compose up --build -d
+docker compose run --rm api node src/seed/seed.js
+```
+
+Production runs on AWS: an EC2 instance with Docker (Nginx + Angular, Node API), images in Amazon ECR, configuration
+and secrets in SSM Parameter Store, logs in CloudWatch, and MongoDB Atlas as the database. Terraform creates the
+infrastructure; GitHub Actions tests every push and deploys `main` (OIDC sign-in, no stored AWS keys). Step-by-step
+setup, costs and teardown: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+Still to do: HTTPS with a domain, product uploads on S3.
 
 ### Product catalog
 

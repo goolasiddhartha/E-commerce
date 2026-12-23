@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test",
+    "build:ci": "node -r ./scripts/exit-after-build.cjs node_modules/@angular/cli/bin/ng.js build --configuration production"
   },
   "private": true,
   "packageManager": "npm@11.8.0",

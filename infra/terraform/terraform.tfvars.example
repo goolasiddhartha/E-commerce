@@ -1,0 +1,15 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. Never commit the real file.
+region = "us-west-2"
+
+# MongoDB Atlas > Database > Connect > Drivers. Add the database name before the "?".
+mongo_uri = "mongodb+srv://<user>:<password>@<cluster>.mongodb.net/shopcloud?retryWrites=true&w=majority"
+
+# Demo logins created by the seed. Leave these out to have Terraform generate random passwords
+# (find them in AWS Systems Manager > Parameter Store > /shopcloud/prod/SEED_*).
+seed_admin_password    = "<admin password>"
+seed_customer_password = "<customer password>"
+seed_delivery_password = "<delivery partner password>"
+
+# Optional
+# budget_alert_email = "you@example.com"
+# existing_github_oidc_provider_arn = "arn:aws:iam::<account>:oidc-provider/token.actions.githubusercontent.com"

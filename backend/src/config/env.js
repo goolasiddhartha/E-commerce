@@ -7,6 +7,9 @@ const env = {
   jwtSecret: process.env.JWT_SECRET || 'dev-only-secret-change-me',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   clientUrl: process.env.CLIENT_URL || 'http://localhost:4200',
+  // Number of reverse proxies in front of the API (Nginx in Docker = 1), so req.ip and the
+  // login rate limiter see the visitor's address instead of the proxy's.
+  trustProxy: Number(process.env.TRUST_PROXY) || 0,
 };
 
 if (env.nodeEnv === 'production' && env.jwtSecret === 'dev-only-secret-change-me') {
