@@ -38,6 +38,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Shows the identity GitHub presents to AWS (subject/audience only; the token itself is masked).
+      # Compare it with the trust policy in infra/terraform/github_oidc.tf if "Sign in to AWS" fails.
+      - name: Show OIDC identity
+        run: |
+          TOKEN=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          echo "::add-mask::$TOKEN"
+          CLAIMS=$(printf '%s' "$TOKEN" | python3 -c 'import sys,json,base64; p=sys.stdin.read().split(".")[1]; p+="="*(-len(p)%4); c=json.loads(base64.urlsafe_b64decode(p)); print("sub=%s aud=%s iss=%s" % (c.get("sub"), c.get("aud"), c.get("iss")))')
+          echo "::notice title=OIDC identity::$CLAIMS"
+
       - name: Sign in to AWS
         uses: aws-actions/configure-aws-credentials@v4
         with:
