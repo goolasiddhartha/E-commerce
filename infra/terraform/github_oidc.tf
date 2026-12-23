@@ -21,11 +21,14 @@ resource "aws_iam_role" "github_deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          # The deploy job runs in the "production" environment, which changes the token's subject;
-          # both forms are limited to this repository.
+          # The deploy job runs in the "production" environment, which sets the token's subject.
+          # GitHub subjects now carry the owner and repository IDs (owner@id/repo@id), which survive
+          # renames; the name-only forms are kept for older-style tokens.
           "token.actions.githubusercontent.com:sub" = [
-            "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}",
-            "repo:${var.github_repository}:environment:production"
+            "repo:${var.github_repository_with_ids}:environment:production",
+            "repo:${var.github_repository_with_ids}:ref:refs/heads/${var.github_branch}",
+            "repo:${var.github_repository}:environment:production",
+            "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"
           ]
         }
       }

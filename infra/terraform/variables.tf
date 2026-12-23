@@ -16,6 +16,12 @@ variable "github_repository" {
   default     = "goolasiddhartha/E-commerce"
 }
 
+variable "github_repository_with_ids" {
+  description = "The repository as GitHub OIDC subjects name it: owner@ownerId/repo@repoId (see the 'OIDC identity' notice in a deploy run)."
+  type        = string
+  default     = "goolasiddhartha@158491238/E-commerce@1507368583"
+}
+
 variable "github_branch" {
   description = "Only workflows running on this branch may deploy."
   type        = string
