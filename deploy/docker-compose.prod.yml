@@ -1,6 +1,21 @@
-# Production stack on the EC2 instance. Images come from Amazon ECR; MongoDB is MongoDB Atlas.
+# Production stack on the EC2 instance. App images come from Amazon ECR;
+# MongoDB runs on the same server from the official Docker Hub image (no Atlas needed).
 # deploy.sh writes .env (from SSM Parameter Store) and sets REGISTRY and TAG.
 services:
+  mongo:
+    image: mongo:7
+    restart: always
+    # Small cache so it fits beside the app on a 1 GB t3.micro. Not published: only the api can reach it.
+    command: ["--wiredTigerCacheSizeGB", "0.25"]
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
   api:
     image: ${REGISTRY}/shopcloud-api:${TAG}
     restart: always
@@ -9,6 +24,11 @@ services:
       NODE_ENV: production
       PORT: "5000"
       TRUST_PROXY: "1"
+      # Overrides MONGO_URI from Parameter Store: the database is the mongo service above.
+      MONGO_URI: mongodb://mongo:27017/shopcloud
+    depends_on:
+      mongo:
+        condition: service_healthy
     volumes:
       - uploads:/app/uploads
     logging:
@@ -35,3 +55,4 @@ services:
 
 volumes:
   uploads:
+  mongo-data:
