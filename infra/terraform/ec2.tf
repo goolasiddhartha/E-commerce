@@ -27,10 +27,14 @@ resource "aws_iam_role_policy" "ec2_app" {
     Version = "2012-10-17"
     Statement = [
       {
-        Sid      = "ReadAppConfig"
-        Effect   = "Allow"
-        Action   = ["ssm:GetParametersByPath", "ssm:GetParameters", "ssm:GetParameter"]
-        Resource = "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter${local.param_path}*"
+        Sid    = "ReadAppConfig"
+        Effect = "Allow"
+        Action = ["ssm:GetParametersByPath", "ssm:GetParameters", "ssm:GetParameter"]
+        # The parameters themselves, plus the path: GetParametersByPath is authorised against the path ARN.
+        Resource = [
+          "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter${local.param_path}*",
+          "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter${trimsuffix(local.param_path, "/")}"
+        ]
       },
       {
         Sid      = "ContainerLogs"

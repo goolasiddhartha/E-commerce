@@ -3,7 +3,7 @@ name: Deploy to AWS
 on:
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "**/*.md", "tools/**"]
+    paths-ignore: ["docs/**", "**/*.md", "tools/**", "infra/**"]
   workflow_dispatch:
     inputs:
       seed:
