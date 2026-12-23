@@ -21,7 +21,12 @@ resource "aws_iam_role" "github_deploy" {
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"
+          # The deploy job runs in the "production" environment, which changes the token's subject;
+          # both forms are limited to this repository.
+          "token.actions.githubusercontent.com:sub" = [
+            "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}",
+            "repo:${var.github_repository}:environment:production"
+          ]
         }
       }
     }]

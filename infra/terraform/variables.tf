@@ -13,7 +13,7 @@ variable "instance_type" {
 variable "github_repository" {
   description = "GitHub repository (owner/name) allowed to deploy through OIDC."
   type        = string
-  default     = "goolasiddhartha/E-commerce-"
+  default     = "goolasiddhartha/E-commerce"
 }
 
 variable "github_branch" {
